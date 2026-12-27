@@ -1,0 +1,68 @@
+<!--
+  public/icon.svg for the system splash screen. The system shows only a circle
+  two thirds as wide as the drawable, so the tile takes up half of the width.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:translateX="256" android:translateY="256">
+        <group>
+            <clip-path android:pathData="M116,0h280a116,116 0,0 1,116 116v280a116,116 0,0 1,-116 116h-280a116,116 0,0 1,-116 -116v-280a116,116 0,0 1,116 -116z" />
+            <path android:pathData="M0,0h512v512h-512z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="64"
+                        android:startY="0"
+                        android:endX="448"
+                        android:endY="512">
+                        <item android:offset="0" android:color="#FFA53D" />
+                        <item android:offset="0.5" android:color="#FF6A2B" />
+                        <item android:offset="1" android:color="#E8264F" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:fillColor="#FFD43B"
+                android:pathData="M196 150C150 128 112 88 104 40c52 6 94 32 118 74z" />
+            <path
+                android:fillColor="#FFD43B"
+                android:pathData="M150 196C104 186 66 158 48 116c50-6 96 8 130 40z" />
+            <path
+                android:fillColor="#3A3D52"
+                android:pathData="M338 322c38-6 62 8 70 40-30 18-66 8-84-18z" />
+            <path
+                android:fillColor="#1B1D2A"
+                android:pathData="M340 158c84-14 134 40 126 118-4 42-22 74-46 90-4-42-26-66-80-68z" />
+            <path
+                android:fillColor="#12B886"
+                android:pathData="M88 512V268c0-92 70-160 160-160 78 0 132 52 132 122 0 74-44 98-44 160 0 44 16 84 34 122z" />
+            <path
+                android:fillColor="#0B8F6A"
+                android:pathData="M88 512V400c58 0 104 46 112 112z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M296 160c50 0 84 30 84 72 0 40-24 62-58 62-38 0-66-30-66-68 0-38 16-66 40-66z" />
+            <path
+                android:fillColor="#1B1D2A"
+                android:pathData="M297,222a25,25 0,1 0,50 0a25,25 0,1 0,-50 0z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M323,213a8,8 0,1 0,16 0a8,8 0,1 0,-16 0z" />
+            <path
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="34"
+                android:strokeLineCap="round"
+                android:pathData="M186 270C176 190 196 120 250 92" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M182,222h8a58,58 0,0 1,58 58v32a58,58 0,0 1,-58 58h-8a58,58 0,0 1,-58 -58v-32a58,58 0,0 1,58 -58z" />
+            <path
+                android:fillColor="#1B1D2A"
+                android:pathData="M186,252h0a34,34 0,0 1,34 34v20a34,34 0,0 1,-34 34h-0a34,34 0,0 1,-34 -34v-20a34,34 0,0 1,34 -34z" />
+        </group>
+    </group>
+</vector>

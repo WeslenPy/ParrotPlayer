@@ -1,0 +1,53 @@
+import { Cloud, Download, HardDrive, RadioTower, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Track } from "@/lib/types";
+import { useLibrary } from "@/stores/library";
+
+/** Where a track plays from, and the way to bring it offline when allowed. */
+export function Origin({ track }: { track: Track }) {
+  const onDisk = useLibrary((s) => track.source === "local" || track.id in s.downloadsById);
+  const progress = useLibrary((s) => s.progress[track.id]);
+  const { download, cancelDownload } = useLibrary.getState();
+
+  if (progress !== undefined) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => cancelDownload(track)}
+        aria-label={`Cancelar download de ${track.title}`}
+        className="text-primary tabular-nums compact:h-11"
+      >
+        {progress === null ? "…" : `${Math.round(progress * 100)}%`}
+        <X />
+      </Button>
+    );
+  }
+  if (onDisk) {
+    return (
+      <span title="No aparelho: toca offline" className="grid size-7 place-items-center text-primary compact:size-11">
+        <HardDrive className="size-4" aria-label="No aparelho" />
+      </span>
+    );
+  }
+  if (track.downloadable) {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        title="Baixar para ouvir offline"
+        aria-label={`Baixar ${track.title}`}
+        onClick={() => void download(track)}
+        className="text-muted-foreground compact:size-11"
+      >
+        <Download />
+      </Button>
+    );
+  }
+  const Icon = track.source === "radio" ? RadioTower : Cloud;
+  return (
+    <span title="Só online" className="grid size-7 place-items-center text-muted-foreground/60 compact:size-11">
+      <Icon className="size-4" aria-label="Só online" />
+    </span>
+  );
+}

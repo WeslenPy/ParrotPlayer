@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as the background tokens in src/index.css. -->
+    <color name="app_background">#090F0B</color>
+    <color name="app_background_light">#F8FBF8</color>
+</resources>

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "Playback service of the Android app",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": ["player:default"]
+}

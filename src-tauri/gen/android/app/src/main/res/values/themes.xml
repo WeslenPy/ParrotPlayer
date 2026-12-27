@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark until the interface loads; then MainActivity.applyTheme takes over. -->
+    <style name="Theme.parrotplayer" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
+    </style>
+</resources>

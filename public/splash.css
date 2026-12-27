@@ -1,0 +1,257 @@
+/*
+ * Splash screen, shown from the first paint until src/lib/splash.ts removes it.
+ * Kept out of index.html: Tauri adds a nonce to inline <style> tags, which
+ * makes the webview ignore the 'unsafe-inline' that the interface relies on.
+ * Colors repeat the tokens of src/index.css, which may not be loaded yet.
+ */
+html {
+  --splash-background: #f8fbf8;
+  --splash-foreground: #101814;
+  --splash-accent: #b2440a;
+  background: var(--splash-background);
+}
+
+@media (min-width: 768px) and (min-height: 500px) {
+  html {
+    --splash-background: #e6e6e6;
+  }
+}
+
+html.dark {
+  --splash-background: #090f0b;
+  --splash-foreground: #f1f4ea;
+  --splash-accent: #ff8a3d;
+}
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--splash-background);
+  color: var(--splash-foreground);
+  font-family: "Geist Variable", system-ui, sans-serif;
+  transition: opacity 300ms ease-out;
+}
+
+@media (min-width: 768px) and (min-height: 500px) {
+  html.dark {
+    --splash-background: #000;
+  }
+}
+
+#splash.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Same size as the icon of the Android system splash, which comes before. */
+.splash-logo {
+  position: relative;
+  width: 144px;
+  height: 144px;
+}
+
+/* At rest it is identical to public/icon.svg. */
+.parrot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.parrot-note {
+  opacity: 0;
+}
+
+/* Out of the flow, so that the logo is at the exact center. */
+.splash-caption {
+  position: absolute;
+  top: calc(100% + 20px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  transform: translateX(-50%);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.splash-bars {
+  display: flex;
+  gap: 4px;
+  height: 20px;
+}
+
+.splash-bars span {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--splash-accent);
+  transform: scaleY(0.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .splash-caption {
+    animation: splash-in 400ms ease-out both;
+  }
+
+  /*
+   * The parrot dances at 120 beats per minute, so loops last 500 ms or a
+   * multiple of it. Every loop starts at rest, to continue from the still icon
+   * of the Android system splash. Origins are in units of the SVG view box.
+   */
+  .splash-logo {
+    transition: transform 300ms ease-in;
+  }
+
+  #splash.leaving .splash-logo {
+    transform: scale(1.2);
+  }
+
+  .parrot {
+    transform-origin: 50% 100%;
+    animation: parrot-hop 600ms ease-in-out;
+  }
+
+  .parrot-body {
+    transform-origin: 230px 512px;
+    animation: parrot-dance 1000ms ease-in-out infinite;
+  }
+
+  .parrot-crest {
+    transform-origin: 205px 135px;
+    animation: parrot-crest 500ms ease-in-out infinite;
+  }
+
+  .parrot-crest + .parrot-crest {
+    transform-origin: 162px 180px;
+    animation-delay: 80ms;
+  }
+
+  .parrot-jaw {
+    transform-origin: 336px 328px;
+    animation: parrot-sing 500ms ease-in-out infinite;
+  }
+
+  .parrot-eye {
+    transform-origin: 322px 222px;
+    animation: parrot-blink 2000ms linear infinite;
+  }
+
+  .parrot-note {
+    transform-origin: 470px 290px;
+    animation: parrot-note 1500ms ease-out 250ms infinite;
+  }
+
+  .parrot-note:nth-of-type(3) {
+    animation-delay: 750ms;
+  }
+
+  .parrot-note:nth-of-type(4) {
+    animation-delay: 1250ms;
+  }
+
+  .splash-bars span {
+    animation: splash-bar 1000ms ease-in-out infinite;
+  }
+
+  .splash-bars span:nth-child(2) {
+    animation-delay: -450ms;
+  }
+
+  .splash-bars span:nth-child(3) {
+    animation-delay: -200ms;
+  }
+
+  .splash-bars span:nth-child(4) {
+    animation-delay: -650ms;
+  }
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes parrot-hop {
+  25% {
+    transform: scale(1.08, 0.88);
+  }
+  55% {
+    transform: translateY(-22px) scale(0.95, 1.06) rotate(-5deg);
+  }
+  82% {
+    transform: scale(1.05, 0.93);
+  }
+}
+
+@keyframes parrot-dance {
+  25% {
+    transform: translateY(18px) rotate(5deg);
+  }
+  50% {
+    transform: none;
+  }
+  75% {
+    transform: translateY(18px) rotate(-5deg);
+  }
+}
+
+@keyframes parrot-crest {
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes parrot-sing {
+  50% {
+    transform: rotate(20deg);
+  }
+}
+
+@keyframes parrot-blink {
+  0%,
+  40%,
+  50%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes parrot-note {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(90px, -130px) rotate(16deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(60px, -300px) rotate(-14deg);
+  }
+}
+
+@keyframes splash-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

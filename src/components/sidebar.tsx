@@ -1,0 +1,136 @@
+import type { ReactNode } from "react";
+import { House, Plus, RadioTower } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { CollectionArt } from "@/components/collection-art";
+import { Button } from "@/components/ui/button";
+import { countTracks } from "@/lib/format";
+import type { Track, View } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { useCollection } from "@/stores/collection";
+import { useLibrary } from "@/stores/library";
+import { navigate, openPlaylistDialog, useUi } from "@/stores/ui";
+
+const useActive = (target: View) =>
+  useUi(
+    ({ view }) =>
+      view.name === target.name &&
+      (view.name !== "playlist" || (target.name === "playlist" && view.id === target.id)),
+  );
+
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function NavItem(props: { view: View; icon: LucideIcon; label: string; onClick?: () => void }) {
+  const active = useActive(props.view);
+  return (
+    <button
+      type="button"
+      title={props.label}
+      aria-current={active ? "page" : undefined}
+      onClick={() => {
+        props.onClick?.();
+        navigate(props.view);
+      }}
+      className={cn(
+        "flex h-11 w-full items-center gap-4 rounded-md px-3 text-sm font-semibold transition-colors narrow:justify-center",
+        focusRing,
+        active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <props.icon className={cn("size-6 shrink-0", active && "text-primary")} aria-hidden />
+      <span className="narrow:sr-only">{props.label}</span>
+    </button>
+  );
+}
+
+function Collection(props: { view: View; name: string; detail: string; tracks: Track[] }) {
+  const active = useActive(props.view);
+  return (
+    <button
+      type="button"
+      title={props.name}
+      aria-current={active ? "page" : undefined}
+      onClick={() => navigate(props.view)}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-md p-2 text-left transition-colors narrow:justify-center",
+        focusRing,
+        active ? "bg-secondary" : "hover:bg-foreground/10",
+      )}
+    >
+      <CollectionArt name={props.view.name} tracks={props.tracks} className="size-12" />
+      <span className="min-w-0 flex-1 narrow:sr-only">
+        <span className="block truncate text-sm font-medium">{props.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{props.detail}</span>
+      </span>
+    </button>
+  );
+}
+
+const Panel = (props: { className?: string; perch?: string; children: ReactNode }) => (
+  <div data-perch={props.perch} className={cn("rounded-lg bg-card p-2", props.className)}>{props.children}</div>
+);
+
+/** Left column of the wide layout. */
+export function Sidebar() {
+  const playlists = useCollection((s) => s.playlists);
+  const favorites = useCollection((s) => s.favorites);
+  const downloads = useLibrary((s) => s.downloads);
+  const local = useLibrary((s) => s.tracks);
+
+  return (
+    <nav aria-label="Principal" className="flex w-68 shrink-0 flex-col gap-2 narrow:w-20">
+      <Panel>
+        <NavItem
+          view={{ name: "discover" }}
+          icon={House}
+          label="Descobrir"
+          onClick={() => useUi.setState({ search: "" })}
+        />
+        <NavItem view={{ name: "radio" }} icon={RadioTower} label="Rádios" />
+      </Panel>
+      <Panel perch="library" className="flex min-h-0 flex-1 flex-col">
+        <div className="flex h-11 shrink-0 items-center justify-between px-3 narrow:justify-center">
+          <h2 className="text-sm font-semibold narrow:sr-only">Sua biblioteca</h2>
+          <Button
+            variant="secondary"
+            size="icon"
+            title="Nova playlist"
+            aria-label="Nova playlist"
+            onClick={() => openPlaylistDialog({ mode: "create" })}
+            className="rounded-full"
+          >
+            <Plus />
+          </Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto narrow:[scrollbar-width:none]">
+          <Collection
+            view={{ name: "favorites" }}
+            name="Favoritas"
+            detail={countTracks(favorites.length)}
+            tracks={favorites}
+          />
+          <Collection
+            view={{ name: "library" }}
+            name="Músicas locais"
+            detail={countTracks(local.length)}
+            tracks={local}
+          />
+          <Collection
+            view={{ name: "downloads" }}
+            name="Downloads"
+            detail={countTracks(downloads.length)}
+            tracks={downloads}
+          />
+          {playlists.map((p) => (
+            <Collection
+              key={p.id}
+              view={{ name: "playlist", id: p.id }}
+              name={p.name}
+              detail={`Playlist · ${countTracks(p.tracks.length)}`}
+              tracks={p.tracks}
+            />
+          ))}
+        </div>
+      </Panel>
+    </nav>
+  );
+}

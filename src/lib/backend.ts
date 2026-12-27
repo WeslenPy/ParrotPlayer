@@ -1,0 +1,81 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { isAndroid, isNative } from "./platform";
+import type { DownloadedTrack, ResolvedSource, Track } from "./types";
+
+export interface LibrarySnapshot {
+  /** Whether there is somewhere to read music from. */
+  ready: boolean;
+  /** Always empty on Android, which indexes the music by itself. */
+  folders: string[];
+  tracks: Track[];
+}
+
+export type UpdateInterval = "never" | "sixHours" | "daily" | "weekly";
+
+/** Settings the backend depends on; desktop only. */
+export interface Settings {
+  downloadDir: string;
+  /** False while the default folder is in use. */
+  customDownloadDir: boolean;
+  ytdlpUpdates: UpdateInterval;
+}
+
+const STATE_KEY = "parrotplayer.state";
+
+export const backend = {
+  getLibrary: () => invoke<LibrarySnapshot>("get_library"),
+  rescanLibrary: () => invoke<LibrarySnapshot>("rescan_library"),
+  /** Folder picker on desktop, permission request on Android. */
+  async addMusic(): Promise<LibrarySnapshot | null> {
+    if (!isAndroid) return invoke("add_folder");
+    const { granted } = await invoke<{ granted: boolean }>("plugin:player|request_audio");
+    return granted ? backend.rescanLibrary() : null;
+  },
+  openAppSettings: () => invoke<void>("plugin:player|settings"),
+  /** Leaves the app without ending it, as the home button does. */
+  moveToBackground: () => invoke<void>("plugin:player|background"),
+  removeFolder: (folder: string) => invoke<LibrarySnapshot>("remove_folder", { folder }),
+
+  listDownloads: () => invoke<DownloadedTrack[]>("list_downloads"),
+  downloadTrack: (id: string) => invoke<DownloadedTrack>("download_track", { id }),
+  cancelDownload: (id: string) => invoke<void>("cancel_download", { id }),
+  removeDownload: (id: string) => invoke<void>("remove_download", { id }),
+  onDownloadProgress: (
+    handler: (p: { id: string; received: number; total: number | null }) => void,
+  ) =>
+    listen<{ id: string; received: number; total: number | null }>("download-progress", (e) =>
+      handler(e.payload),
+    ),
+
+  searchProvider: (provider: ResolvedSource, query: string) =>
+    invoke<Track[]>("search_provider", { provider, query }),
+  /** `fresh` ignores an address found earlier, which may have expired. */
+  resolveStream: (id: string, fresh = false) =>
+    invoke<{ url: string; hls: boolean }>("resolve_stream", { id, fresh }),
+
+  getSettings: () => invoke<Settings>("get_settings"),
+  /** Folder picker; null when cancelled. */
+  pickDownloadDir: () => invoke<Settings | null>("pick_download_dir"),
+  resetDownloadDir: () => invoke<Settings>("reset_download_dir"),
+  openDownloadDir: () => invoke<void>("open_download_dir"),
+  setYtdlpUpdates: (interval: UpdateInterval) =>
+    invoke<Settings>("set_ytdlp_updates", { interval }),
+
+  async loadState(): Promise<unknown> {
+    if (isNative) return invoke("load_state");
+    return JSON.parse(localStorage.getItem(STATE_KEY) ?? "null");
+  },
+  async saveState(state: unknown): Promise<void> {
+    if (isNative) await invoke("save_state", { state });
+    else localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  },
+};
+
+export const fileUrl = (path: string) => convertFileSrc(path);
+
+export function openExternal(url: string) {
+  if (isNative) void openUrl(url);
+  else window.open(url, "_blank", "noopener");
+}
