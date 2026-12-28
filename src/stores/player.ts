@@ -104,6 +104,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     onAdvanced(key) {
       const index = get().items.findIndex((item) => item.key === key);
       if (index < 0) return advance(true);
+      announced = "";
       begin(index, 0);
       announceNext();
     },
@@ -166,7 +167,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   async function resolve({ key, track }: q.QueueItem, fresh: boolean) {
     try {
-      await new Promise((done) => setTimeout(done, RESOLVE_DELAY));
+      // Android holds timers back while the screen is off.
+      if (!document.hidden) await new Promise((done) => setTimeout(done, RESOLVE_DELAY));
       if (pendingKey !== key) return;
       const { tags, ...source } = await backend.resolveStream(track.id, fresh);
       if (pendingKey !== key) return;
@@ -209,6 +211,17 @@ export const usePlayer = create<PlayerState>((set, get) => {
       : q.step(state, 1, state.repeat === "all", isPlayable);
   }
 
+  /** In background the native engine can only move on to what it already has. */
+  async function resolveNext(item: q.QueueItem) {
+    const after = loadedKey;
+    try {
+      const { tags: _, ...source } = await backend.resolveStream(item.track.id);
+      if (announced === item.key && loadedKey === after) engine.setNext(toMedia(item, source));
+    } catch {
+      // Tried again, and reported, when its turn comes.
+    }
+  }
+
   function announceNext() {
     if (!loadedKey) return;
     const state = get();
@@ -220,7 +233,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       engine.setNext(null);
       // A lookup takes seconds, so an early one avoids a gap between tracks.
       // The backend remembers it; a failure is reported if the track is played.
-      if (item.key !== loadedKey) backend.resolveStream(item.track.id).catch(() => {});
+      if (item.key !== loadedKey || isAndroid) void resolveNext(item);
       return;
     }
     const media = source ? toMedia(item, source) : null;

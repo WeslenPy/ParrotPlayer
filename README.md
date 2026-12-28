@@ -3,7 +3,7 @@
 Player de música híbrido para desktop e Android: toca o que está no aparelho e o que está na internet, na mesma fila e nas mesmas playlists.
 
 - **Online:** faixas completas do [Audius](https://audius.co) e rádios do [Radio Browser](https://www.radio-browser.info). Não precisa de conta nem de chave de API.
-- **YouTube, YouTube Music e SoundCloud** (só no desktop): busca e reprodução com o [yt-dlp](https://github.com/yt-dlp/yt-dlp), que já vem no instalador e se atualiza sozinho na frequência escolhida em Configurações. Essas faixas tocam só online.
+- **YouTube, YouTube Music e SoundCloud**: busca e reprodução com o [yt-dlp](https://github.com/yt-dlp/yt-dlp), que já vem no aplicativo e se atualiza sozinho na frequência escolhida em Configurações. Essas faixas tocam só online.
 - **Offline:** pastas locais (MP3, FLAC, OGG, Opus, WAV, M4A, AAC, WebM) e downloads de faixas do Audius liberadas pelo artista.
 - **Híbrido:** uma faixa baixada toca sempre do disco. Sem conexão, a fila pula o que só existe online.
 
@@ -35,7 +35,21 @@ pnpm tauri android build --aab                      # Play Store; exige assinatu
 
 A assinatura segue o [guia do Tauri](https://tauri.app/distribute/sign/android/). No Android o áudio toca em um serviço nativo (Media3), que continua com a tela apagada e aparece na notificação de mídia. A biblioteca vem do índice de músicas do próprio sistema, depois que você permite o acesso.
 
+O yt-dlp do Android vem da biblioteca [youtubedl-android](https://github.com/yausername/youtubedl-android), que inclui Python e QuickJS e soma cerca de 18 MB por arquitetura; prefira um APK por arquitetura (`--split-per-abi`). Ela usa a licença GPL-3.0, que passa a valer para o APK se você o distribuir. A Play Store costuma recusar aplicativos que extraem áudio do YouTube.
+
 A interface tem três formatos: abas embaixo em celulares, trilho lateral no celular deitado e barra lateral em tablets e no desktop. Os limites estão em `src/index.css` (`compact` e `rail`).
+
+## Publicar
+
+Cada push na `main` gera os instaladores de Windows e Linux e um APK por arquitetura, e cria a tag e a release no GitHub (`.github/workflows/build.yml`). Pull requests só compilam. Para assinar os APKs, cadastre estes segredos no repositório; sem eles a release falha:
+
+| Segredo | Conteúdo |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | arquivo `.jks` em base64 (`base64 -w0 arquivo.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | senha do keystore e da chave (a mesma) |
+| `ANDROID_KEY_ALIAS` | alias da chave |
+
+Use sempre o mesmo keystore: o Android recusa atualizações com outra assinatura.
 
 ## Testar
 
@@ -67,13 +81,14 @@ As teclas de mídia do teclado também funcionam.
 - `src/lib/audius.ts`, `src/lib/radio.ts`: fontes online
 - `src/lib/providers.ts`: sites disponíveis em Descobrir
 - `src-tauri/src/providers.rs`: busca e endereço do áudio no YouTube, YouTube Music e SoundCloud
-- `src-tauri/src/ytdlp.rs`: execução e atualização do yt-dlp
-- `scripts/fetch-ytdlp.mjs`: baixa o yt-dlp que vai no instalador
+- `src-tauri/src/ytdlp.rs`: atualização e erros do yt-dlp; a execução fica em `ytdlp/desktop.rs` (programa ao lado do aplicativo) e `ytdlp/android.rs` (ponte para `YtDlpPlugin.kt`)
+- `scripts/fetch-ytdlp.mjs`: baixa o yt-dlp que vai no instalador e no APK
+- `src/lib/not-music.ts`: palpite do que não é música na biblioteca (gravações, mensagens de voz, toques, podcasts, áudios de menos de 1 minuto), para ocultar de uma vez. Ocultar, também deslizando a faixa para a esquerda (`src/components/swipe-row.tsx`), não apaga o arquivo: os ids ficam em `hidden`, em `src/stores/library.ts`
 - `src-tauri/src/library.rs`: leitura de pastas, tags e capas
 - `src-tauri/src/downloads.rs`: downloads
-- `src-tauri/src/settings.rs`: pasta de downloads e atualização do yt-dlp (só no desktop)
+- `src-tauri/src/settings.rs`: pasta de downloads (só no desktop) e atualização do yt-dlp
 - `src/stores/preferences.ts`: preferências que só a interface usa
 - `src/lib/theme.ts`: tema escuro ou claro; as cores estão em `src/index.css`
-- `src-tauri/gen/android/app/src/main/java/`: serviço de reprodução e plugin do Android
+- `src-tauri/gen/android/app/src/main/java/`: serviço de reprodução e plugins do Android (player e yt-dlp)
 
 Os dados ficam em `%APPDATA%\com.parrotplayer.desktop` no Windows. Os downloads também, a menos que você escolha outra pasta em Configurações (ícone de engrenagem). As páginas só acessam pastas que você adicionou e as faixas baixadas.

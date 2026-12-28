@@ -8,6 +8,13 @@ type PlaylistDialog =
   | { mode: "create"; track?: Track }
   | { mode: "rename" | "delete"; playlist: Playlist };
 
+/** Choosing several tracks of the library at once. */
+export interface LibrarySelection {
+  /** Everything, only what does not look like music, or what is hidden. */
+  show: "all" | "suspects" | "hidden";
+  ids: Set<string>;
+}
+
 interface UiState {
   view: View;
   /** Site shown in Descobrir. */
@@ -23,6 +30,7 @@ interface UiState {
   /** Track options of the compact layout. */
   trackSheet: { track: Track; playlistId?: string } | null;
   playlistDialog: PlaylistDialog | null;
+  librarySelection: LibrarySelection | null;
 }
 
 export const useUi = create<UiState>(() => ({
@@ -34,6 +42,7 @@ export const useUi = create<UiState>(() => ({
   playerOpen: false,
   trackSheet: null,
   playlistDialog: null,
+  librarySelection: null,
 }));
 
 export const navigate = (view: View) => useUi.setState({ view });
@@ -42,11 +51,12 @@ export const openPlaylistDialog = (playlistDialog: PlaylistDialog) =>
 
 /** Undoes the most recent layer. Returns false when already at the start. */
 export function goBack(): boolean {
-  const { view, queueOpen, playerOpen, trackSheet, playlistDialog } = useUi.getState();
+  const { view, queueOpen, playerOpen, trackSheet, playlistDialog, librarySelection } = useUi.getState();
   if (playlistDialog) useUi.setState({ playlistDialog: null });
   else if (trackSheet) useUi.setState({ trackSheet: null });
   else if (queueOpen) useUi.setState({ queueOpen: false });
   else if (playerOpen) useUi.setState({ playerOpen: false });
+  else if (librarySelection) useUi.setState({ librarySelection: null });
   else if (view.name === "playlist" || view.name === "favorites") navigate({ name: "playlists" });
   else if (view.name !== "discover") navigate({ name: "discover" });
   else return false;

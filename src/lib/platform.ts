@@ -5,8 +5,8 @@ export const isNative = isTauri();
 
 export const isAndroid = isNative && /android/i.test(navigator.userAgent);
 
-/** yt-dlp only runs on desktop systems. */
-export const hasResolver = isNative && !isAndroid;
+/** yt-dlp ships with the app, on desktop as on Android. */
+export const hasResolver = isNative;
 
 /** How the interface refers to the machine it runs on. */
 export const onDevice = isAndroid ? "No aparelho" : "No computador";

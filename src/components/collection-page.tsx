@@ -3,6 +3,7 @@ import { Pause, Play, Shuffle } from "lucide-react";
 import { CollectionArt, collectionTone } from "@/components/collection-art";
 import { PlayActions } from "@/components/play-actions";
 import { TrackList } from "@/components/track-list";
+import type { Selection } from "@/components/track-list";
 import { Button } from "@/components/ui/button";
 import { ViewHeader } from "@/components/view-header";
 import { useCompact } from "@/hooks/use-compact";
@@ -24,6 +25,10 @@ interface CollectionPageProps {
   toolbar?: ReactNode;
   /** Shown when there are no tracks. */
   empty: ReactNode;
+  /** Sliding a track to the left offers this. */
+  onRemove?: (track: Track) => void;
+  /** Set while choosing several tracks. */
+  selection?: Selection;
 }
 
 function BigPlayButton({ tracks }: { tracks: Track[] }) {
@@ -110,6 +115,12 @@ function Hero(props: CollectionPageProps) {
 /** Playlist, favorites, downloads or library: what it is, then its tracks. */
 export function CollectionPage(props: CollectionPageProps) {
   const { tracks } = props;
+  const list = {
+    tracks,
+    playlistId: props.playlistId,
+    onRemove: props.onRemove,
+    selection: props.selection,
+  };
   if (useCompact()) {
     return (
       <>
@@ -126,14 +137,13 @@ export function CollectionPage(props: CollectionPageProps) {
         >
           {props.toolbar}
         </ViewHeader>
-        {tracks.length ? <TrackList tracks={tracks} playlistId={props.playlistId} /> : props.empty}
+        {tracks.length ? <TrackList {...list} /> : props.empty}
       </>
     );
   }
   return (
     <TrackList
-      tracks={tracks}
-      playlistId={props.playlistId}
+      {...list}
       header={<Hero {...props} />}
       empty={<div className="flex flex-1 flex-col pt-8">{props.empty}</div>}
     />

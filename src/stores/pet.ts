@@ -377,6 +377,8 @@ export function hold(value: boolean) {
   aftermath = value || shaken === "calm" ? null : shaken;
   shaken = "calm";
   held = value;
+  // The phone may have done it, without a touch.
+  lastInput = Date.now();
   if (!value) nextStroll = Date.now() + STAY_PUT;
   refresh();
 }

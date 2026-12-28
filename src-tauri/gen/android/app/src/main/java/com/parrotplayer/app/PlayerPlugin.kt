@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -36,6 +37,7 @@ import java.io.File
 class MediaArgs {
   lateinit var key: String
   lateinit var uri: String
+  var hls: Boolean = false
   var title: String? = null
   var artist: String? = null
   var album: String? = null
@@ -191,6 +193,7 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
   private fun toItem(media: MediaArgs) = MediaItem.Builder()
     .setMediaId(media.key)
     .setUri(toUri(media.uri))
+    .setMimeType(if (media.hls) MimeTypes.APPLICATION_M3U8 else null)
     .setMediaMetadata(
       MediaMetadata.Builder()
         .setTitle(media.title)

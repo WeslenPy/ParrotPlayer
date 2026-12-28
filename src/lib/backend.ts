@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isAndroid, isNative } from "./platform";
@@ -14,7 +14,14 @@ export interface LibrarySnapshot {
 
 export type UpdateInterval = "never" | "sixHours" | "daily" | "weekly";
 
-/** Settings the backend depends on; desktop only. */
+/** Where to play a remote track from. */
+interface Stream {
+  url: string;
+  hls: boolean;
+  tags: string;
+}
+
+/** Settings the backend depends on. */
 export interface Settings {
   downloadDir: string;
   /** False while the default folder is in use. */
@@ -53,7 +60,13 @@ export const backend = {
     invoke<Track[]>("search_provider", { provider, query }),
   /** `fresh` ignores an address found earlier, which may have expired. */
   resolveStream: (id: string, fresh = false) =>
-    invoke<{ url: string; hls: boolean; tags: string }>("resolve_stream", { id, fresh }),
+    new Promise<Stream>((resolve, reject) => {
+      // Unlike the result of a command, this arrives with the screen off.
+      const done = new Channel<{ Ok: Stream } | { Err: string }>((result) =>
+        "Ok" in result ? resolve(result.Ok) : reject(result.Err),
+      );
+      invoke("resolve_stream", { id, fresh, done }).catch(reject);
+    }),
 
   getSettings: () => invoke<Settings>("get_settings"),
   /** Folder picker; null when cancelled. */

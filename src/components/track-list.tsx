@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Clock, Pause, Play } from "lucide-react";
+import { Check, Clock, Pause, Play } from "lucide-react";
 import { Cover } from "@/components/cover";
 import { Equalizer } from "@/components/equalizer";
 import { FavoriteButton } from "@/components/favorite-button";
 import { Origin } from "@/components/origin";
+import { SwipeRow, closeSwipe } from "@/components/swipe-row";
 import { TrackMenu } from "@/components/track-menu";
 import { useCompact } from "@/hooks/use-compact";
 import { formatTime } from "@/lib/format";
@@ -14,6 +15,13 @@ import { cn } from "@/lib/utils";
 import { useLibrary } from "@/stores/library";
 import { useOnline } from "@/stores/online";
 import { currentTrack, isPlayable, usePlayer } from "@/stores/player";
+
+export interface Selection {
+  ids: ReadonlySet<string>;
+  toggle: (id: string) => void;
+  /** Something to know about a track before choosing it. */
+  note?: (track: Track) => string | null;
+}
 
 interface RowProps {
   track: Track;
@@ -44,7 +52,7 @@ function CompactRow({ track, playlistId, onPlay }: RowProps) {
         disabled={!playable}
         onClick={activate}
         aria-label={playing ? `Pausar ${track.title}` : `Tocar ${track.title}`}
-        className="absolute inset-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/60"
+        className="absolute inset-0 rounded-lg outline-none disabled:pointer-events-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/60"
       />
       <Cover track={track} className="pointer-events-none relative size-11" />
       <div className="pointer-events-none relative min-w-0 flex-1">
@@ -166,6 +174,46 @@ function Row(props: RowProps) {
   );
 }
 
+/** While choosing several, the whole row is a checkbox. */
+function SelectRow({ track, selection }: { track: Track; selection: Selection }) {
+  const checked = selection.ids.has(track.id);
+  const note = selection.note?.(track);
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => selection.toggle(track.id)}
+      className={cn(
+        "flex h-14 w-full items-center gap-3 rounded-md px-3 text-left outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset compact:h-16",
+        checked && "bg-primary/15 hover:bg-primary/20",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-5 shrink-0 place-items-center rounded-md border-2",
+          checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/60",
+        )}
+        aria-hidden
+      >
+        {checked && <Check className="size-4" strokeWidth={3} />}
+      </span>
+      <Cover track={track} className="compact:size-11" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{track.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {track.artist} · {formatTime(track.duration)}
+        </span>
+      </span>
+      {note && (
+        <span className="max-w-[45%] shrink-0 truncate rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
+          {note}
+        </span>
+      )}
+    </button>
+  );
+}
+
 /** Virtualized, so that libraries with thousands of tracks stay smooth. */
 export function TrackList(props: {
   tracks: Track[];
@@ -174,8 +222,11 @@ export function TrackList(props: {
   header?: ReactNode;
   /** Takes the place of the tracks when there are none. */
   empty?: ReactNode;
+  /** Sliding a row to the left offers this. */
+  onRemove?: (track: Track) => void;
+  selection?: Selection;
 }) {
-  const { tracks, playlistId, header } = props;
+  const { tracks, playlistId, header, selection, onRemove } = props;
   const isEmpty = !tracks.length;
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -207,10 +258,30 @@ export function TrackList(props: {
   }, [isEmpty]);
   const RowComponent = compact ? CompactRow : Row;
 
+  function renderRow(index: number) {
+    const track = tracks[index];
+    if (selection) return <SelectRow track={track} selection={selection} />;
+    const row = (
+      <RowComponent
+        track={track}
+        index={index}
+        showAlbum={showAlbum}
+        playlistId={playlistId}
+        onPlay={() => usePlayer.getState().playList(tracks, index)}
+      />
+    );
+    if (!onRemove) return row;
+    return (
+      <SwipeRow label={`Ocultar ${track.title} da biblioteca`} onRemove={() => onRemove(track)}>
+        {row}
+      </SwipeRow>
+    );
+  }
+
   return (
-    <div ref={scroller} className={cn("relative min-h-0 flex-1 overflow-y-auto", isEmpty && "flex flex-col")}>
+    <div ref={scroller} onScroll={onRemove && closeSwipe} className={cn("relative min-h-0 flex-1 overflow-y-auto", isEmpty && "flex flex-col")}>
       <div ref={top}>{header}</div>
-      {header && !compact && !isEmpty && <ColumnTitles showAlbum={showAlbum} />}
+      {header && !compact && !isEmpty && !selection && <ColumnTitles showAlbum={showAlbum} />}
       {isEmpty && props.empty}
       <div ref={list} className="relative mx-4 compact:mx-2" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => (
@@ -219,13 +290,7 @@ export function TrackList(props: {
             className="absolute inset-x-0 top-0"
             style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
           >
-            <RowComponent
-              track={tracks[item.index]}
-              index={item.index}
-              showAlbum={showAlbum}
-              playlistId={playlistId}
-              onPlay={() => usePlayer.getState().playList(tracks, item.index)}
-            />
+            {renderRow(item.index)}
           </div>
         ))}
       </div>

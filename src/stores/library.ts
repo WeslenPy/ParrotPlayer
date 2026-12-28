@@ -9,7 +9,12 @@ import { usePreferences } from "./preferences";
 interface LibraryState {
   ready: boolean;
   folders: string[];
+  /** Everything in the folders, hidden or not. */
+  found: Track[];
+  /** What the library shows. */
   tracks: Track[];
+  /** Ids of what the user took out of it. The files stay where they are. */
+  hidden: string[];
   scanning: boolean;
   downloads: DownloadedTrack[];
   downloadsById: Record<string, DownloadedTrack>;
@@ -19,6 +24,8 @@ interface LibraryState {
   rescan: () => Promise<void>;
   addMusic: () => Promise<void>;
   removeFolder: (folder: string) => Promise<void>;
+  hide: (ids: string[]) => void;
+  unhide: (ids: string[]) => void;
   download: (track: Track) => Promise<void>;
   cancelDownload: (track: Track) => void;
   removeDownload: (track: Track) => Promise<void>;
@@ -28,6 +35,15 @@ const withDownloads = (downloads: DownloadedTrack[]) => ({
   downloads,
   downloadsById: Object.fromEntries(downloads.map((d) => [d.id, d])),
 });
+
+const withHidden = (found: Track[], hidden: string[]) => {
+  const out = new Set(hidden);
+  return { found, hidden, tracks: out.size ? found.filter((t) => !out.has(t.id)) : found };
+};
+
+/** Brings back what was hidden in previous sessions. */
+export const restoreHidden = (hidden: string[]) =>
+  useLibrary.setState((s) => withHidden(s.found, hidden));
 
 export const useLibrary = create<LibraryState>((set, get) => {
   async function scan(action: () => Promise<LibrarySnapshot | null>) {
@@ -39,7 +55,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     set({ scanning: true });
     try {
       const snapshot = await action();
-      if (snapshot) set(snapshot);
+      if (snapshot) set((s) => ({ ...snapshot, ...withHidden(snapshot.tracks, s.hidden) }));
     } catch (error) {
       toast.error("Não foi possível ler a biblioteca", { description: String(error) });
     } finally {
@@ -57,7 +73,9 @@ export const useLibrary = create<LibraryState>((set, get) => {
   return {
     ready: false,
     folders: [],
+    found: [],
     tracks: [],
+    hidden: [],
     scanning: false,
     downloads: [],
     downloadsById: {},
@@ -76,7 +94,11 @@ export const useLibrary = create<LibraryState>((set, get) => {
         backend.getLibrary(),
         backend.listDownloads(),
       ]);
-      set({ ...snapshot, ...withDownloads(downloads) });
+      set((s) => ({
+        ...snapshot,
+        ...withHidden(snapshot.tracks, s.hidden),
+        ...withDownloads(downloads),
+      }));
       // Pick up files that changed while the app was closed.
       if (snapshot.ready && usePreferences.getState().rescanOnStart) void get().rescan();
     },
@@ -94,6 +116,12 @@ export const useLibrary = create<LibraryState>((set, get) => {
         return snapshot;
       }),
     removeFolder: (folder) => scan(() => backend.removeFolder(folder)),
+
+    hide: (ids) => set((s) => withHidden(s.found, [...new Set([...s.hidden, ...ids])])),
+    unhide(ids) {
+      const back = new Set(ids);
+      set((s) => withHidden(s.found, s.hidden.filter((id) => !back.has(id))));
+    },
 
     async download(track) {
       if (!isNative) {

@@ -243,7 +243,6 @@ function Online() {
 
 export function SettingsView() {
   useEffect(() => {
-    // The backend settings only exist on desktop.
     if (hasResolver) void useSettings.getState().load();
   }, []);
 
@@ -253,7 +252,7 @@ export function SettingsView() {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 compact:px-4">
         <div className="max-w-3xl space-y-8">
           <Appearance />
-          {hasResolver && <Downloads />}
+          {hasResolver && !isAndroid && <Downloads />}
           {isNative && <LocalMusic />}
           <Playback />
           {hasResolver && <Online />}

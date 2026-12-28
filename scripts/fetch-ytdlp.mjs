@@ -5,10 +5,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
 const DIR = fileURLToPath(new URL("../src-tauri/binaries/", import.meta.url));
+/** Takes the place of the older copy inside the youtubedl-android library. */
+const ANDROID_FILE = fileURLToPath(
+  new URL("../src-tauri/gen/android/app/src/main/res/raw/ytdlp", import.meta.url),
+);
 
 /** Standalone build published for each target. */
 const ASSETS = {
@@ -37,8 +42,10 @@ async function main() {
   const target =
     process.env.TAURI_ENV_TARGET_TRIPLE ??
     /^host: (.+)$/m.exec(execFileSync("rustc", ["-vV"], { encoding: "utf8" }))[1].trim();
-  if (/android|ios/.test(target)) return;
-  const asset = ASSETS[target];
+  if (/ios/.test(target)) return;
+  const isAndroid = /android/.test(target);
+  // The Python version, which runs on any architecture.
+  const asset = isAndroid ? "yt-dlp" : ASSETS[target];
   if (!asset) throw new Error(`no yt-dlp build for ${target}`);
 
   // A universal macOS build also compiles each architecture by itself.
@@ -46,9 +53,11 @@ async function main() {
     target === "universal-apple-darwin"
       ? Object.keys(ASSETS).filter((t) => t.endsWith("apple-darwin"))
       : [target];
-  const files = targets.map(
-    (t) => `${DIR}parrotplayer-yt-dlp-${t}${t.includes("windows") ? ".exe" : ""}`,
-  );
+  const files = isAndroid
+    ? [ANDROID_FILE]
+    : targets.map(
+        (t) => `${DIR}parrotplayer-yt-dlp-${t}${t.includes("windows") ? ".exe" : ""}`,
+      );
   const complete = files.every((file) => existsSync(file));
   if (complete && !process.argv.includes("--latest")) return;
 
@@ -64,8 +73,8 @@ async function main() {
     console.log(`Downloading ${asset}…`);
     const bytes = await download(asset, 600);
     if (sha256(bytes) !== expected) throw new Error(`${asset} does not match its checksum`);
-    mkdirSync(DIR, { recursive: true });
     for (const file of files) {
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(`${file}.part`, bytes, { mode: 0o755 });
       renameSync(`${file}.part`, file);
     }

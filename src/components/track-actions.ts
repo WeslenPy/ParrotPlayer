@@ -1,6 +1,7 @@
 import {
   Download,
   ExternalLink,
+  EyeOff,
   Heart,
   ListEnd,
   ListStart,
@@ -10,6 +11,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { openExternal } from "@/lib/backend";
+import { countTracks } from "@/lib/format";
 import { trackPage } from "@/lib/providers";
 import type { Playlist, Track } from "@/lib/types";
 import { useCollection } from "@/stores/collection";
@@ -28,10 +30,21 @@ export function addToPlaylist(playlist: Playlist, track: Track) {
   toast(added ? `Adicionada a “${playlist.name}”` : `Já está em “${playlist.name}”`);
 }
 
+/** Takes tracks out of the library, not off the disk, and offers to undo it. */
+export function hideFromLibrary(tracks: Track[]) {
+  const ids = tracks.map((t) => t.id);
+  useLibrary.getState().hide(ids);
+  toast(tracks.length === 1 ? "Ocultada da biblioteca" : `${countTracks(tracks.length)} fora da biblioteca`, {
+    description: tracks.length === 1 ? tracks[0].title : "Os arquivos continuam no aparelho.",
+    action: { label: "Desfazer", onClick: () => useLibrary.getState().unhide(ids) },
+  });
+}
+
 /** Options of a track, in groups, for the menu and for the compact sheet. */
 export function useTrackActions(track: Track, playlistId?: string) {
   const favorite = useCollection((s) => s.favorites.some((f) => f.id === track.id));
   const downloaded = useLibrary((s) => track.id in s.downloadsById);
+  const hideable = useLibrary((s) => track.source === "local" && !s.hidden.includes(track.id));
   const downloading = useLibrary((s) => track.id in s.progress);
   const { toggleFavorite, removeFromPlaylist } = useCollection.getState();
   const { download, removeDownload } = useLibrary.getState();
@@ -66,6 +79,14 @@ export function useTrackActions(track: Track, playlistId?: string) {
   }
   if (page) {
     file.push({ icon: ExternalLink, label: `Abrir no ${page.label}`, run: () => openExternal(page.url) });
+  }
+  if (hideable) {
+    file.push({
+      icon: EyeOff,
+      label: "Ocultar da biblioteca",
+      run: () => hideFromLibrary([track]),
+      destructive: true,
+    });
   }
   if (downloaded) {
     file.push({

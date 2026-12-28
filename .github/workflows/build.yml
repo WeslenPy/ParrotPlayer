@@ -1,0 +1,308 @@
+name: build
+
+# Push to main: compute the next version from the latest vX.Y.Z tag, build every platform
+# with that version, then create the tag and the GitHub Release.
+# Pull requests: build only (no tag, no release).
+#
+# Bump rule, from commit messages since the last tag (Conventional Commits):
+#   "feat!:" / "fix(x)!:" / "BREAKING CHANGE"  -> major
+#   "feat:" / "feat(x):"                       -> minor
+#   anything else                              -> patch
+# workflow_dispatch can force the bump type.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  # never cancel a run on main: it may be in the middle of tagging/releasing
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NODE_VERSION: 22
+  PNPM_VERSION: 11
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      release: ${{ steps.next.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compute next version
+        id: next
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          set -euo pipefail
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+
+          if [ -z "$last" ]; then
+            # first release: use the version written in tauri.conf.json
+            version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+            pending=1
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            pending=$(git rev-list --count "$last..HEAD")
+            log=$(git log --format='%s%n%b' "$last..HEAD")
+
+            bump="$BUMP"
+            if [ "$bump" = auto ]; then
+              if grep -qE '^[a-z]+(\([^)]*\))?!:|BREAKING CHANGE' <<< "$log"; then bump=major
+              elif grep -qE '^feat(\([^)]*\))?:' <<< "$log"; then bump=minor
+              else bump=patch; fi
+            fi
+
+            case "$bump" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *)     version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+
+          release=false
+          if [ "${{ github.ref }}" = refs/heads/main ] && [ "${{ github.event_name }}" != pull_request ] && [ "$pending" -gt 0 ]; then
+            release=true
+          fi
+
+          echo "last tag: ${last:-none}, commits since: $pending, next: v$version, release: $release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            bundles: msi,nsis
+            artifacts: |
+              src-tauri/target/release/bundle/msi/*.msi
+              src-tauri/target/release/bundle/nsis/*.exe
+          - name: linux-x64
+            os: ubuntu-22.04
+            bundles: deb,rpm,appimage
+            artifacts: |
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
+              src-tauri/target/release/bundle/appimage/*.AppImage
+
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            file
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.name }}
+
+      - name: Install UI dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Overrides tauri.conf.json's version for this build only (installer names, MSI
+      # ProductVersion, the app's getVersion()). A file avoids quoting JSON on Windows.
+      - name: Set version
+        run: echo '{"version":"${{ needs.version.outputs.version }}"}' > "$RUNNER_TEMP/version.json"
+
+      # beforeBuildCommand downloads yt-dlp and builds the UI
+      - name: Build and bundle
+        env:
+          # stripping can break the bundled yt-dlp (a PyInstaller program) in the AppImage
+          NO_STRIP: "true"
+        run: >
+          pnpm tauri build
+          --bundles ${{ matrix.bundles }}
+          --config "$RUNNER_TEMP/version.json"
+          -- --locked
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ParrotPlayer-${{ matrix.name }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+
+  # One APK per architecture. Signing uses these repository secrets:
+  #   ANDROID_KEYSTORE_BASE64    the .jks file in base64
+  #   ANDROID_KEYSTORE_PASSWORD  password of the keystore and of the key
+  #   ANDROID_KEY_ALIAS          key alias
+  # Without them pull requests build unsigned APKs, and a release fails: Android does not
+  # install unsigned APKs.
+  android:
+    needs: version
+    name: build (android)
+    runs-on: ubuntu-latest
+    env:
+      # same platform as compileSdk in app/build.gradle.kts
+      ANDROID_PLATFORM: android-37.0
+      ANDROID_BUILD_TOOLS: 36.0.0
+      ANDROID_NDK: 27.1.12297006
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RELEASE: ${{ needs.version.outputs.release }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            message="ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS secrets are required to sign the APKs"
+            if [ "$RELEASE" = true ]; then
+              echo "::error::$message"
+              exit 1
+            fi
+            echo "::warning::$message; building unsigned"
+            exit 0
+          fi
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.jks"
+          # backslash is an escape character in .properties files
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/release.jks"
+            printf 'keyAlias=%s\n' "${KEY_ALIAS//\\/\\\\}"
+            printf 'password=%s\n' "${KEYSTORE_PASSWORD//\\/\\\\}"
+          } > src-tauri/gen/android/keystore.properties
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # `yes` ends with SIGPIPE, which pipefail would report as a failure
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" \
+            "platforms;$ANDROID_PLATFORM" \
+            "build-tools;$ANDROID_BUILD_TOOLS" \
+            "ndk;$ANDROID_NDK"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+
+      - name: Install UI dependencies
+        run: pnpm install --frozen-lockfile
+
+      # versionName and versionCode come from this version
+      - name: Set version
+        run: echo '{"version":"${{ needs.version.outputs.version }}"}' > "$RUNNER_TEMP/version.json"
+
+      - name: Build APKs
+        run: |
+          chmod +x src-tauri/gen/android/gradlew
+          pnpm tauri android build \
+            --apk --split-per-abi \
+            --target aarch64 armv7 x86_64 \
+            --config "$RUNNER_TEMP/version.json"
+
+      # app-arm64-release.apk becomes ParrotPlayer_1.2.3_android-arm64.apk
+      - name: Rename APKs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p apk
+          for file in src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk; do
+            name=$(basename "$file" .apk)
+            name=${name#app-}
+            cp "$file" "apk/ParrotPlayer_${VERSION}_android-${name/-release/}.apk"
+          done
+          ls -l apk
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ParrotPlayer-android
+          path: apk/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [version, desktop, android]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      # creates tag v<version> on the built commit, then the release with every installer
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          name: ParrotPlayer v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: dist/**/*
+          generate_release_notes: true
+          make_latest: true

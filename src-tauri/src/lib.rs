@@ -2,12 +2,9 @@ mod downloads;
 mod library;
 #[cfg(target_os = "android")]
 mod player;
-#[cfg(desktop)]
 mod providers;
-#[cfg(desktop)]
 mod settings;
 mod storage;
-#[cfg(desktop)]
 mod ytdlp;
 
 #[cfg(desktop)]
@@ -196,7 +193,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(player::init());
+    let builder = builder.plugin(player::init()).plugin(ytdlp::init());
 
     builder
         .plugin(tauri_plugin_opener::init())
@@ -214,21 +211,21 @@ pub fn run() {
 
             let downloads = Downloads::open(&data_dir)?;
             downloads.allow_files(app.handle())?;
+            let settings = settings::Settings::open(&data_dir);
             #[cfg(desktop)]
             {
-                let settings = settings::Settings::open(&data_dir);
                 downloads.set_dir(settings.download_dir());
-                app.manage(settings);
-                app.manage(providers::Providers::new()?);
                 app.manage(ytdlp::YtDlp::new(&data_dir));
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    let ytdlp = handle.state::<ytdlp::YtDlp>();
-                    ytdlp
-                        .keep_updated(&handle.state::<settings::Settings>())
-                        .await;
-                });
             }
+            app.manage(settings);
+            app.manage(providers::Providers::new()?);
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let ytdlp = handle.state::<ytdlp::YtDlp>();
+                ytdlp
+                    .keep_updated(&handle.state::<settings::Settings>())
+                    .await;
+            });
             app.manage(downloads);
             app.manage(Library {
                 folders: Mutex::new(folders),
@@ -251,7 +248,6 @@ pub fn run() {
             downloads::download_track,
             downloads::cancel_download,
             downloads::remove_download,
-            #[cfg(desktop)]
             settings::get_settings,
             #[cfg(desktop)]
             settings::pick_download_dir,
@@ -259,11 +255,8 @@ pub fn run() {
             settings::reset_download_dir,
             #[cfg(desktop)]
             settings::open_download_dir,
-            #[cfg(desktop)]
             settings::set_ytdlp_updates,
-            #[cfg(desktop)]
             providers::search_provider,
-            #[cfg(desktop)]
             providers::resolve_stream,
         ])
         .run(tauri::generate_context!())

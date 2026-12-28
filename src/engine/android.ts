@@ -21,6 +21,7 @@ function toNative({ key, track, source }: Media) {
   return {
     key,
     uri: "path" in source ? source.path : source.url,
+    hls: "url" in source && !!source.hls,
     title: track.title,
     artist: track.artist,
     album: track.album ?? null,

@@ -9,7 +9,7 @@ use std::{
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::State;
+use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tokio::sync::Notify;
 
 use crate::{downloads::describe, ytdlp::YtDlp};
@@ -27,7 +27,12 @@ const SOUNDCLOUD: &str = "https://soundcloud.com";
 const SOUNDCLOUD_SEARCH: &str = "https://api-v2.soundcloud.com/search/tracks";
 
 /// AAC first, because every system webview decodes it.
+#[cfg(desktop)]
 const YOUTUBE_FORMAT: &str = "ba[ext=m4a][protocol=https]/ba[protocol=https]";
+/// HLS first: about a third of the plain addresses stop with a 403 after the
+/// first megabyte, or right away when asked for the whole file as ExoPlayer does.
+#[cfg(target_os = "android")]
+const YOUTUBE_FORMAT: &str = "ba[protocol^=m3u8]/ba[ext=m4a][protocol=https]/ba[protocol=https]";
 /// A single file when there is one, otherwise HLS. Previews of paid tracks are
 /// refused rather than played as if they were the full track.
 const SOUNDCLOUD_FORMAT: &str = "ba[protocol=https][format_id!*=preview]\
@@ -341,16 +346,22 @@ fn join_tags(tags: &Value) -> String {
 }
 
 /// Signed links carry their expiry: `expire` on YouTube, `expires` on SoundCloud.
+/// The HLS ones of YouTube have it in the path, as in `/expire/123/`.
 /// Zero, which is never reused, when there is none.
 fn expiry(url: &str) -> u64 {
-    reqwest::Url::parse(url)
-        .ok()
-        .and_then(|u| {
-            u.query_pairs()
-                .find(|(k, _)| k == "expire" || k == "expires")
-                .and_then(|(_, v)| v.parse().ok())
-        })
-        .unwrap_or(0)
+    let Ok(url) = reqwest::Url::parse(url) else {
+        return 0;
+    };
+    let in_query = url
+        .query_pairs()
+        .find(|(k, _)| k == "expire" || k == "expires")
+        .and_then(|(_, v)| v.parse().ok());
+    let in_path = || {
+        let mut parts = url.path_segments()?;
+        parts.find(|part| *part == "expire")?;
+        parts.next()?.parse().ok()
+    };
+    in_query.or_else(in_path).unwrap_or(0)
 }
 
 #[tauri::command]
@@ -376,10 +387,25 @@ pub async fn search_provider(
 }
 
 /// Finds the audio address of a track. `fresh` ignores the remembered one.
+///
+/// Answers through a channel because Android, with the screen off, holds back
+/// the results of commands until the app is visible again.
 #[tauri::command]
-pub async fn resolve_stream(
-    ytdlp: State<'_, YtDlp>,
-    providers: State<'_, Providers>,
+pub fn resolve_stream(
+    app: AppHandle,
+    id: String,
+    fresh: bool,
+    done: Channel<Result<Stream, String>>,
+) {
+    tauri::async_runtime::spawn(async move {
+        let result = resolve(&app.state(), &app.state(), id, fresh).await;
+        let _ = done.send(result);
+    });
+}
+
+async fn resolve(
+    ytdlp: &YtDlp,
+    providers: &Providers,
     id: String,
     fresh: bool,
 ) -> Result<Stream, String> {
@@ -527,6 +553,7 @@ mod tests {
         assert_eq!(clock("1989"), None);
         assert_eq!(expiry("https://a.example/v?expire=12&x=1"), 12);
         assert_eq!(expiry("https://a.example/v.m3u8?expires=34"), 34);
+        assert_eq!(expiry("https://a.example/expire/56/ei/x/index.m3u8"), 56);
         assert_eq!(expiry("https://a.example/v"), 0);
     }
 

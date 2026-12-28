@@ -1,15 +1,20 @@
 //! Choices of the user that the backend depends on. Those that only matter to
 //! the interface are kept by the interface itself.
 
+#[cfg(desktop)]
+use std::fs;
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+#[cfg(desktop)]
+use tauri::AppHandle;
+use tauri::State;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
+#[cfg(desktop)]
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 
@@ -116,6 +121,7 @@ impl Settings {
 }
 
 /// Fails now rather than on the next download.
+#[cfg(desktop)]
 fn check_writable(dir: &Path) -> Result<(), String> {
     let probe = dir.join(format!(".parrotplayer-{}.tmp", std::process::id()));
     fs::OpenOptions::new()
@@ -133,6 +139,7 @@ pub fn get_settings(settings: State<'_, Settings>, downloads: State<'_, Download
 }
 
 /// Opens the folder picker. Returns `None` when the user cancels.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn pick_download_dir(
     app: AppHandle,
@@ -157,6 +164,7 @@ pub async fn pick_download_dir(
     Ok(Some(settings.snapshot(&downloads)))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub fn reset_download_dir(
     settings: State<'_, Settings>,
@@ -168,6 +176,7 @@ pub fn reset_download_dir(
 }
 
 /// Shows the folder in the file manager.
+#[cfg(desktop)]
 #[tauri::command]
 pub fn open_download_dir(app: AppHandle, downloads: State<'_, Downloads>) -> Result<(), String> {
     app.opener()
