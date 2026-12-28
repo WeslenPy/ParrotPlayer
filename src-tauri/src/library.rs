@@ -29,6 +29,8 @@ pub struct LocalTrack {
     pub title: String,
     pub artist: String,
     pub album: Option<String>,
+    /// Empty when the file has none; `None` in libraries saved before it was read.
+    pub genre: Option<String>,
     pub track_number: u32,
     pub disc_number: u32,
     pub duration: f64,
@@ -80,6 +82,7 @@ pub fn scan(files: Vec<PathBuf>, known: Vec<LocalTrack>, covers: &Path) -> Vec<L
             Some(t)
                 if t.modified == modified
                     && t.size == meta.len()
+                    && t.genre.is_some()
                     && t.cover_path.as_ref().is_none_or(|c| Path::new(c).exists()) =>
             {
                 t
@@ -114,6 +117,7 @@ fn read_track(path: &Path, modified: u64, size: u64, covers: &Path) -> LocalTrac
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default(),
         artist: "Artista desconhecido".into(),
+        genre: Some(String::new()),
         path: full_path,
         modified,
         size,
@@ -137,6 +141,7 @@ fn read_track(path: &Path, modified: u64, size: u64, covers: &Path) -> LocalTrac
             track.artist = artist;
         }
         track.album = text(tag.album());
+        track.genre = Some(text(tag.genre()).unwrap_or_default());
         track.track_number = tag.track().unwrap_or(0);
         track.disc_number = tag.disk().unwrap_or(0);
 
@@ -209,6 +214,12 @@ mod tests {
         cached.iter_mut().for_each(|t| t.title = "cached".into());
         let again = scan(find(std::slice::from_ref(&root)), cached, &root);
         assert!(again.iter().all(|t| t.title == "cached"));
+
+        // Except those saved before the genre was read.
+        let mut old = again;
+        old.iter_mut().for_each(|t| t.genre = None);
+        let again = scan(find(std::slice::from_ref(&root)), old, &root);
+        assert!(again.iter().all(|t| t.title != "cached" && t.genre.is_some()));
 
         fs::remove_dir_all(root).unwrap();
     }

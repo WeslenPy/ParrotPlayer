@@ -26,6 +26,8 @@ pub struct DownloadedTrack {
     source: String,
     title: String,
     artist: String,
+    /// Missing in downloads made by older versions.
+    genre: Option<String>,
     duration: f64,
     artwork: Option<String>,
     permalink: Option<String>,
@@ -50,6 +52,8 @@ struct ApiResponse {
 #[derive(Deserialize)]
 struct ApiTrack {
     title: String,
+    genre: Option<String>,
+    tags: Option<String>,
     duration: f64,
     permalink: Option<String>,
     #[serde(default)]
@@ -216,11 +220,14 @@ impl Downloads {
             None => None,
         };
 
+        let genre: Vec<_> = [track.genre, track.tags].into_iter().flatten().collect();
+
         Ok(DownloadedTrack {
             id: id.to_owned(),
             source: "audius".into(),
             title: track.title,
             artist: track.user.name,
+            genre: Some(genre.join(", ")),
             duration: track.duration,
             artwork,
             permalink: track.permalink,

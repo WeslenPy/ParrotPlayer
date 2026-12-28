@@ -1,7 +1,7 @@
 /*
  * The parrot that lives in the app. src/pet/habits.ts combines the clips below,
  * one per part of the body, through data attributes. Loops follow the 120 beats
- * per minute of public/splash.css; the others last --pet-ms, set by the habit.
+ * per minute of public/splash.css, unless the dance sets --pet-beat; the others last --pet-ms, set by the habit.
  * Lengths and origins are in units of the SVG view box. Names start with "pet-"
  * because the splash screen uses "parrot-".
  */
@@ -14,16 +14,23 @@
   contain: strict;
 }
 
-.pet {
+.pet,
+.pet-stage,
+.pet-thumb {
   --pet-ms: 1000ms;
+  --pet-beat: 500ms;
   --pet-gaze-x: 0px;
   --pet-gaze-y: 0px;
+  --pet-tilt: 0deg;
+  color: var(--foreground);
+}
+
+.pet {
   position: absolute;
   top: 0;
   left: 0;
   width: 88px;
   height: 110px;
-  color: var(--foreground);
   cursor: grab;
   touch-action: none;
   will-change: transform;
@@ -38,6 +45,16 @@
     width: 64px;
     height: 80px;
   }
+}
+
+/* A still picture of it, wearing something of the wardrobe. */
+.pet-thumb .pet-parrot,
+.pet-thumb .pet-parrot * {
+  animation: none !important;
+  pointer-events: none;
+}
+.pet-thumb .pet-parrot {
+  overflow: hidden;
 }
 
 .pet-flip,
@@ -56,11 +73,100 @@
   transform: scaleX(-1);
   transform-origin: 445px 100px;
 }
+.pet-flip[data-facing="-1"] .pet-prop-question {
+  transform-origin: 242px 0;
+}
 
 /* Only the bird itself can be clicked, not the air around it. */
 .pet-feet,
 .pet-body {
   pointer-events: auto;
+}
+
+/* Colors of what it wears; see src/pet/wardrobe.ts. */
+.pet-plumage {
+  fill: var(--pet-body);
+}
+.pet-coverts {
+  fill: var(--pet-wing);
+}
+.pet-wing-far {
+  fill: var(--pet-wing-far);
+}
+.pet-tips {
+  fill: var(--pet-tips);
+}
+.pet-crest {
+  fill: var(--pet-crest);
+}
+.pet-tail-dark {
+  fill: var(--pet-tail);
+}
+.pet-tail-light {
+  fill: var(--pet-tail-light);
+}
+.pet-belly {
+  fill: var(--pet-belly);
+}
+.pet-lid-half {
+  fill: var(--pet-lid);
+}
+.pet-lid-angry {
+  stroke: var(--pet-brow);
+}
+.pet-band {
+  stroke: var(--pet-band);
+}
+.pet-band-cup {
+  fill: var(--pet-band);
+}
+.pet-band-outline {
+  stroke: var(--pet-band-outline);
+}
+.pet-pad {
+  fill: var(--pet-pad);
+}
+.pet-cloth {
+  fill: var(--pet-pocket);
+}
+.pet-hem {
+  fill: var(--pet-hem);
+}
+.pet-stitch {
+  stroke: var(--pet-stitch);
+}
+/* Makes room for the belly; --pet-round goes from 0 to 1. */
+.pet-belly {
+  transform: scale(calc(1 + var(--pet-round, 0) * 0.5), calc(1 + var(--pet-round, 0) * 0.12));
+  transform-origin: 270px 490px;
+}
+.pet-side-near,
+.pet-side-tail {
+  transform: translateX(calc(var(--pet-round, 0) * -60px));
+}
+.pet-side-far {
+  transform: translateX(calc(var(--pet-round, 0) * 60px));
+}
+/* Feathers that would vanish against a light or a dark panel. */
+.pet-parrot[data-outline] .pet-bird {
+  filter: drop-shadow(0 0 2.5px var(--pet-outline)) drop-shadow(0 0 1px var(--pet-outline));
+}
+/* Red with rage, whatever its feathers. On the bird, because the svg has them inline. */
+[data-props~="rage"] .pet-bird {
+  --pet-body: #e5383b;
+  --pet-wing: #b3202a;
+  --pet-wing-far: #9c1a24;
+  --pet-belly: #ff9b8f;
+  --pet-lid: #b3202a;
+  --pet-brow: #5c0c14;
+}
+.pet-parrot[data-props~="ill"] .pet-body {
+  filter: sepia(0.5) hue-rotate(6deg) saturate(0.8);
+}
+/* Objects of a reaction take the place of the clothes. */
+:is([data-props~="lens"], [data-props~="glasses"], [data-props~="shades"], [data-props~="mask"]) .pet-worn-eyes,
+[data-props~="ill"] .pet-worn-head {
+  display: none;
 }
 
 .pet-prop {
@@ -80,6 +186,7 @@
 [data-props~="stars"] .pet-prop-stars,
 [data-props~="steam"] .pet-prop-steam,
 [data-props~="sparkles"] .pet-prop-sparkles,
+[data-props~="ghost"] .pet-prop-ghost,
 [data-props~="disc"] .pet-prop-disc,
 [data-props~="treat"] .pet-prop-treat,
 [data-props~="tucked"] .pet-prop-tucked,
@@ -87,7 +194,13 @@
 [data-props~="dropped"] .pet-prop-dropped,
 [data-props~="gift"] .pet-prop-gift,
 [data-props~="glasses"] .pet-prop-glasses,
-[data-props~="shades"] .pet-prop-shades {
+[data-props~="shades"] .pet-prop-shades,
+[data-props~="ill"] .pet-prop-ill,
+[data-props~="mask"] .pet-prop-mask,
+[data-props~="alarm"] .pet-prop-alarm,
+[data-props~="flame"] .pet-prop-flame,
+[data-props~="balloon"] .pet-prop-balloon,
+[data-props~="crumbs"] .pet-prop-crumbs {
   display: block;
 }
 
@@ -106,8 +219,16 @@
 .pet-body {
   transform-origin: 215px 590px;
 }
-.pet-head {
+.pet-head,
+.pet-tilt {
   transform-origin: 215px 400px;
+}
+/* Follows the scroll on top of whatever the head is doing. Already smoothed. */
+.pet-tilt {
+  transform: rotate(var(--pet-tilt));
+}
+[data-body="die"] .pet-tilt {
+  transform: none;
 }
 .pet-crest {
   transform-origin: 205px 135px;
@@ -136,24 +257,65 @@
 .pet-foot-near {
   transform-origin: 186px 570px;
 }
-.pet-phones {
+.pet-phones,
+.pet-stowed,
+.pet-fallen {
   transform-origin: 186px 296px;
+}
+.pet-pocket {
+  transform-origin: 288px 482px;
+}
+/* Drawn apart, because the ones on the ears move with the head. The clips
+   "don" and "doff" start and end in this same place. */
+.pet-stowed {
+  display: none;
+  transform: translate(102px, 196px) scale(0.36);
+}
+[data-phones="stowed"] .pet-stowed {
+  display: block;
+}
+[data-phones="stowed"] .pet-phones {
+  display: none;
 }
 
 .pet-gaze {
   transform: translate(var(--pet-gaze-x), var(--pet-gaze-y));
 }
 
+/* Dead: on its back, next to the headphones. */
+.pet-fallen {
+  display: none;
+  transform: translate(340px, 262px) rotate(98deg);
+}
+.pet-bird {
+  transform-origin: 256px 384px;
+}
+[data-body="die"] .pet-bird {
+  transform: translateY(80px) rotate(-90deg);
+}
+[data-body="die"] :is(.pet-feet, .pet-body) {
+  pointer-events: none;
+}
+[data-phones^="fall"] .pet-fallen {
+  display: block;
+}
+[data-phones^="fall"] .pet-phones {
+  display: none;
+}
+.pet-ghost {
+  transform: translateY(-190px);
+}
+
 /* Eyes */
 .pet-lid {
   display: none;
 }
-:is([data-eyes="closed"], [data-eyes="happy"], [data-eyes="dizzy"]) .pet-eye {
+:is([data-eyes="closed"], [data-eyes="happy"], [data-eyes="dizzy"], [data-eyes="die"]) .pet-eye {
   display: none;
 }
 [data-eyes="closed"] .pet-lid-closed,
 [data-eyes="happy"] .pet-lid-happy,
-[data-eyes="dizzy"] .pet-lid-dizzy,
+:is([data-eyes="dizzy"], [data-eyes="die"]) .pet-lid-dizzy,
 [data-eyes="half"] .pet-lid-half,
 [data-eyes="angry"] .pet-lid-angry {
   display: block;
@@ -169,6 +331,12 @@
 [data-body="sleep"] .pet-body {
   transform: translateY(40px);
 }
+[data-body="pant"] .pet-body {
+  transform: translateY(26px);
+}
+[data-body="strain"] .pet-body {
+  transform: translateY(26px);
+}
 [data-body="stretch"] .pet-body {
   transform: scale(0.96, 1.06);
 }
@@ -183,6 +351,40 @@
 }
 [data-body="fly"] .pet-foot {
   transform: rotate(50deg) scaleY(0.7);
+}
+/* Dances of a style, as they look without motion. */
+[data-body="grind"] .pet-body {
+  transform: translateY(36px) scale(1.06, 0.9);
+}
+[data-body="lean-back"] .pet-body {
+  transform: rotate(-9deg);
+}
+[data-wings="swag"] .pet-wing-near {
+  transform: rotate(64deg);
+}
+[data-wings="swag"] .pet-wing-far {
+  transform: rotate(-96deg);
+}
+[data-wings="flow"] .pet-wing-far {
+  transform: rotate(-88deg);
+}
+[data-wings="spin-arms"] .pet-wing-near {
+  transform: rotate(48deg);
+}
+[data-wings="spin-arms"] .pet-wing-far {
+  transform: rotate(-60deg);
+}
+[data-wings="embrace"] .pet-wing-near {
+  transform: rotate(-50deg);
+}
+[data-wings="embrace"] .pet-wing-far {
+  transform: rotate(-98deg);
+}
+[data-wings="strum"] .pet-wing-near {
+  transform: rotate(-46deg);
+}
+[data-wings="strum"] .pet-wing-far {
+  transform: rotate(-88deg);
 }
 [data-head="tilt"] .pet-head {
   transform: rotate(-12deg);
@@ -232,11 +434,73 @@
 [data-wings="scratch"] .pet-wing-near {
   transform: rotate(160deg);
 }
-[data-phones="off"] .pet-phones {
+[data-wings="listen"] .pet-wing-near {
+  transform: rotate(-168deg);
+}
+/* Without energy the wings do not get that high, nor the heart. */
+[data-weary]:is([data-wings="up"], [data-wings="out"]) .pet-wing-near {
+  transform: rotate(38deg);
+}
+[data-weary]:is([data-wings="up"], [data-wings="out"]) .pet-wing-far {
+  transform: rotate(-38deg);
+}
+/* Behind the head, away from what the reaction shows in front of it. */
+[data-weary] .pet-prop-sweat {
+  transform: translate(-330px, 60px);
+}
+[data-weary] .pet-prop-heart {
+  transform-origin: 440px 150px;
+  transform: translate(62px, 60px) rotate(16deg) scale(0.75);
+}
+[data-phones="neck"] .pet-phones {
   transform: translate(10px, 116px) rotate(-30deg) scale(0.9);
 }
 [data-beak="open"] .pet-jaw {
   transform: rotate(24deg);
+}
+
+/* In reach of the beak; seeds are pecked from the floor. */
+.pet-meal {
+  pointer-events: none;
+  transform: translate(478px, 400px);
+}
+:is(.pet-prop-seeds, .pet-prop-pellets) {
+  transform: translate(452px, 596px);
+}
+.pet-flame {
+  transform-origin: 424px 330px;
+}
+.pet-alarm {
+  transform-origin: 452px 626px;
+}
+.pet-mask {
+  transform-origin: 300px 225px;
+}
+.pet-hand {
+  transform-origin: 452px 570px;
+}
+.pet-alarm-waves {
+  opacity: 0;
+}
+[data-body="wake"] .pet-alarm-waves {
+  opacity: 1;
+}
+/* Settled for the night, as going to bed ends. */
+[data-body="bed"] .pet-body {
+  transform: translateY(40px);
+}
+[data-head="bed"] .pet-head {
+  transform: translate(-14px, 40px) rotate(16deg);
+}
+/* Without motion: awake, with the mask on the forehead. */
+[data-body="wake"] .pet-mask {
+  transform: translate(-20px, -78px) rotate(-10deg);
+}
+[data-wings="rub"] .pet-wing-near {
+  transform: rotate(-52deg);
+}
+[data-body="peck"] .pet-body {
+  transform: rotate(34deg);
 }
 
 .pet-star-0 {
@@ -264,8 +528,8 @@
   }
   :is([data-head="tilt"], [data-head="down"], [data-head="up"]) .pet-head,
   :is([data-body="sit"], [data-body="sleep"], [data-body="stretch"], [data-body="lean"]) .pet-body,
-  [data-wings]:not([data-wings*="flap"]) .pet-wing,
-  [data-phones="off"] .pet-phones {
+  :where([data-wings]) .pet-wing,
+  [data-phones="neck"] .pet-phones {
     /* Eases into the pose, which is where the clip ends. */
     animation: pet-from-rest 180ms ease-out;
   }
@@ -285,25 +549,25 @@
 
   /* Body: loops */
   [data-body="sway"] .pet-body {
-    animation: pet-sway 1000ms ease-in-out infinite;
+    animation: pet-sway calc(var(--pet-beat) * 2) ease-in-out infinite;
   }
   .pet-parrot[data-body="step"] {
-    animation: pet-step 2000ms ease-in-out infinite;
+    animation: pet-step calc(var(--pet-beat) * 4) ease-in-out infinite;
   }
   [data-body="step"] .pet-body {
-    animation: pet-bounce 500ms ease-in-out infinite;
+    animation: pet-bounce var(--pet-beat) ease-in-out infinite;
   }
   [data-body="bounce"] .pet-body {
-    animation: pet-bounce 500ms ease-in-out infinite;
+    animation: pet-bounce var(--pet-beat) ease-in-out infinite;
   }
   [data-body="tiptoe"] .pet-body {
     animation: pet-tiptoe 1000ms ease-in-out infinite;
   }
   :is([data-body="step"], [data-body="walk"], [data-body="run"]) .pet-foot {
-    animation: pet-foot 500ms ease-in-out infinite;
+    animation: pet-foot var(--pet-beat) ease-in-out infinite;
   }
   :is([data-body="step"], [data-body="walk"], [data-body="run"]) .pet-foot-far {
-    animation-delay: -250ms;
+    animation-delay: calc(var(--pet-beat) / -2);
   }
   [data-body="run"] .pet-foot {
     animation-duration: 220ms;
@@ -315,7 +579,7 @@
     animation: pet-run 220ms ease-in-out infinite;
   }
   [data-body="walk"] .pet-body {
-    animation: pet-waddle 500ms ease-in-out infinite;
+    animation: pet-waddle var(--pet-beat) ease-in-out infinite;
   }
   [data-body="tap"] .pet-foot-far {
     animation: pet-tap 400ms ease-in-out infinite;
@@ -331,9 +595,95 @@
     animation: pet-fly 300ms ease-in-out infinite;
   }
 
+  /* Funk: squats and shakes the tail twice per beat. */
+  [data-body="grind"] .pet-body {
+    animation: pet-grind var(--pet-beat) ease-in-out infinite;
+  }
+  [data-body="grind"] .pet-tail {
+    animation: pet-twerk calc(var(--pet-beat) / 2) ease-in-out infinite;
+  }
+  /* Trap: heavy knees, leaning back, one wing at a time. */
+  [data-body="lean-back"] .pet-body {
+    animation: pet-lean-back calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  [data-wings="swag"] .pet-wing-near {
+    animation: pet-swag-near calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  [data-wings="swag"] .pet-wing-far {
+    animation: pet-swag-far calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  /* Rap: rocks forward while the wing in front marks the rhymes. */
+  [data-body="groove"] .pet-body {
+    animation: pet-groove calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  [data-wings="flow"] .pet-wing-far {
+    animation: pet-flow calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  /* Samba: the feet go twice as fast as the hips. */
+  [data-body="samba"] .pet-body {
+    animation: pet-samba var(--pet-beat) ease-in-out infinite;
+  }
+  [data-wings="spin-arms"] .pet-wing-near {
+    animation: pet-arms-near var(--pet-beat) ease-in-out infinite;
+  }
+  [data-wings="spin-arms"] .pet-wing-far {
+    animation: pet-arms-far var(--pet-beat) ease-in-out infinite;
+  }
+  /* Forró: two steps to each side, holding someone who is not there. */
+  .pet-parrot[data-body="two-step"] {
+    animation: pet-two-step calc(var(--pet-beat) * 4) ease-in-out infinite;
+  }
+  [data-body="two-step"] .pet-body {
+    animation: pet-waddle calc(var(--pet-beat) * 2) ease-in-out infinite;
+  }
+  :is([data-body="grind"], [data-body="two-step"]) .pet-foot {
+    animation: pet-foot var(--pet-beat) ease-in-out infinite;
+  }
+  :is([data-body="grind"], [data-body="two-step"]) .pet-foot-far {
+    animation-delay: calc(var(--pet-beat) / -2);
+  }
+  [data-body="samba"] .pet-foot {
+    animation: pet-foot calc(var(--pet-beat) / 2) ease-in-out infinite;
+  }
+  [data-body="samba"] .pet-foot-far {
+    animation-delay: calc(var(--pet-beat) / -4);
+  }
+  /* Rock: an air guitar. */
+  [data-wings="strum"] .pet-wing-near {
+    animation: pet-strum calc(var(--pet-beat) / 2) ease-in-out infinite;
+  }
+  /* Electronic: jumps on every beat. */
+  .pet-parrot[data-body="jump"] {
+    animation: pet-jump var(--pet-beat) infinite;
+  }
+
+  /* Leans back, feet first, braking with wider and slower beats. */
+  [data-body="land"] .pet-body {
+    animation: pet-land 700ms ease-in-out both;
+  }
+  [data-body="land"] .pet-foot {
+    animation: pet-land-foot 700ms ease-in-out both;
+  }
+  [data-wings="brake"] .pet-wing-near {
+    animation: pet-brake-near 700ms ease-in-out both;
+  }
+  [data-wings="brake"] .pet-wing-far {
+    animation: pet-brake-far 700ms ease-in-out both;
+  }
+
   /* Body: once */
   .pet-parrot[data-body="hop"] {
     animation: pet-hop min(var(--pet-ms), 900ms) ease-in-out;
+  }
+  /* Fat: hardly leaves the ground, or does and regrets it. */
+  .pet-parrot[data-body="heave"] {
+    animation: pet-heave min(var(--pet-ms), 900ms) ease-in-out;
+  }
+  .pet-parrot[data-body="tumble"] {
+    animation: pet-tumble var(--pet-ms) ease-in-out;
+  }
+  [data-body="pant"] .pet-body {
+    animation: pet-pant 700ms ease-in-out infinite;
   }
   .pet-parrot[data-body="spin"] {
     animation: pet-spin var(--pet-ms) ease-in-out;
@@ -361,6 +711,9 @@
   [data-body="bow"] .pet-body {
     animation: pet-bow var(--pet-ms) ease-in-out;
   }
+  [data-body="jolt"] .pet-body {
+    animation: pet-jolt 400ms ease-out;
+  }
   .pet-parrot[data-body="startle"] {
     animation: pet-startle 500ms ease-out;
   }
@@ -370,13 +723,16 @@
 
   /* Head */
   [data-head="nod"] .pet-head {
-    animation: pet-nod 500ms ease-in-out infinite;
+    animation: pet-nod var(--pet-beat) ease-in-out infinite;
   }
   [data-head="tilt-beat"] .pet-head {
-    animation: pet-tilt-beat 1000ms ease-in-out infinite;
+    animation: pet-tilt-beat calc(var(--pet-beat) * 2) ease-in-out infinite;
   }
   [data-head="bang"] .pet-head {
-    animation: pet-bang 500ms ease-in-out infinite;
+    animation: pet-bang var(--pet-beat) ease-in-out infinite;
+  }
+  [data-head="confused"] .pet-head {
+    animation: pet-confused var(--pet-ms) ease-in-out both;
   }
   [data-head="look"] .pet-head {
     animation: pet-look 2400ms ease-in-out infinite;
@@ -399,20 +755,108 @@
   [data-body="sway"] .pet-crest,
   [data-body="bounce"] .pet-crest,
   [data-body="step"] .pet-crest,
+  :is([data-body="grind"], [data-body="groove"], [data-body="samba"], [data-body="jump"]) .pet-crest,
   [data-body="hop"] .pet-crest {
-    animation: pet-crest 500ms ease-in-out infinite;
+    animation: pet-crest var(--pet-beat) ease-in-out infinite;
   }
   [data-head="bang"] .pet-crest {
-    animation: pet-crest-wild 500ms ease-in-out infinite;
+    animation: pet-crest-wild var(--pet-beat) ease-in-out infinite;
   }
   [data-beak="sing"] .pet-jaw {
-    animation: pet-sing 500ms ease-in-out infinite;
+    animation: pet-sing var(--pet-beat) ease-in-out infinite;
   }
   [data-eyes="read"] .pet-pupil {
     animation: pet-read 1600ms ease-in-out infinite;
   }
   [data-phones="adjust"] .pet-phones {
     animation: pet-adjust var(--pet-ms) ease-in-out;
+  }
+
+  /* Headphones: out of the pocket, tossed up, caught with the head. */
+  [data-phones="don"] .pet-phones {
+    animation: pet-don-phones var(--pet-ms) both;
+  }
+  [data-wings="don"] .pet-wing-near {
+    animation: pet-don-wing var(--pet-ms) both;
+  }
+  [data-wings="don"] .pet-wing-far {
+    animation: pet-don-far var(--pet-ms) ease-in-out both;
+  }
+  [data-body="don"] .pet-body {
+    animation: pet-don-body var(--pet-ms) both;
+  }
+  [data-body="don"] .pet-crest {
+    animation: pet-don-crest var(--pet-ms) ease-out both;
+  }
+  [data-eyes="follow"] .pet-pupil {
+    animation: pet-don-eyes var(--pet-ms) ease-in-out both;
+  }
+  [data-phones="don"] .pet-pocket {
+    animation: pet-don-pocket var(--pet-ms) ease-in-out both;
+  }
+  [data-phones="doff"] .pet-phones {
+    animation: pet-doff-phones var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="doff"] .pet-wing-near {
+    animation: pet-doff-wing var(--pet-ms) ease-in-out both;
+  }
+  [data-eyes="doff"] .pet-pupil {
+    animation: pet-doff-eyes var(--pet-ms) ease-in-out both;
+  }
+  [data-phones="doff"] .pet-pocket {
+    animation: pet-doff-pocket var(--pet-ms) ease-in-out both;
+  }
+  /* Death. The bird, the headphones and the ghost share one timeline. */
+  .pet-parrot[data-body="die"] {
+    animation: pet-die-fade var(--pet-ms) linear both;
+  }
+  [data-body="die"] .pet-bird {
+    animation: pet-die-topple var(--pet-ms) both;
+  }
+  [data-body="die"] .pet-body {
+    animation: pet-die-stagger var(--pet-ms) ease-in-out both;
+  }
+  [data-body="die"] .pet-foot {
+    animation: pet-die-twitch var(--pet-ms) ease-in-out both;
+  }
+  [data-body="die"] .pet-crest {
+    animation: pet-die-crest var(--pet-ms) ease-in-out both;
+  }
+  [data-body="die"] .pet-tail {
+    animation: none;
+  }
+  [data-wings="die"] .pet-wing-near {
+    animation: pet-die-near var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="die"] .pet-wing-far {
+    animation: pet-die-far var(--pet-ms) ease-in-out both;
+  }
+  [data-eyes="die"] .pet-eye {
+    display: block;
+    animation: pet-die-eye var(--pet-ms) both;
+  }
+  [data-eyes="die"] .pet-lid-dizzy {
+    animation: pet-die-cross var(--pet-ms) both;
+  }
+  [data-phones^="fall"] .pet-fallen {
+    animation: pet-die-phones var(--pet-ms) both;
+  }
+  [data-phones="fall-stowed"] .pet-fallen {
+    --pet-phones-from: translate(102px, 196px) scale(0.36);
+  }
+  .pet-ghost {
+    animation: pet-die-ghost var(--pet-ms) ease-in-out both;
+  }
+
+  /* Listening for a stream that has not begun. */
+  [data-head="listen"] .pet-head {
+    animation: pet-listen 2400ms ease-in-out infinite;
+  }
+  [data-wings="listen"] .pet-wing-near {
+    animation: pet-press 1200ms ease-in-out infinite;
+  }
+  [data-eyes="search"] .pet-pupil {
+    animation: pet-search 2400ms ease-in-out infinite;
   }
 
   /* Wings */
@@ -423,16 +867,16 @@
     animation: pet-flap-far 240ms ease-in-out infinite;
   }
   [data-wings="flap-beat"] .pet-wing-near {
-    animation: pet-beat-near 500ms ease-in-out infinite;
+    animation: pet-beat-near var(--pet-beat) ease-in-out infinite;
   }
   [data-wings="flap-beat"] .pet-wing-far {
-    animation: pet-beat-far 500ms ease-in-out infinite;
+    animation: pet-beat-far var(--pet-beat) ease-in-out infinite;
   }
   [data-wings="pump"] .pet-wing-near {
-    animation: pet-pump-near 1000ms ease-in-out infinite;
+    animation: pet-pump-near calc(var(--pet-beat) * 2) ease-in-out infinite;
   }
   [data-wings="pump"] .pet-wing-far {
-    animation: pet-pump-far 1000ms ease-in-out infinite;
+    animation: pet-pump-far calc(var(--pet-beat) * 2) ease-in-out infinite;
   }
   [data-wings="wave"] .pet-wing-far {
     animation: pet-wave 400ms ease-in-out infinite;
@@ -443,8 +887,124 @@
   [data-wings="sweep"] .pet-wing-near {
     animation: pet-sweep 500ms ease-in-out infinite;
   }
+  [data-wings="knock"] .pet-wing-near {
+    animation: pet-knock var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="knock"] .pet-wing-far {
+    animation: pet-ask var(--pet-ms) ease-in-out both;
+  }
   [data-wings="tuck"] .pet-wing-near {
     animation: pet-tuck var(--pet-ms) ease-in-out;
+  }
+
+  [data-wings="rub"] .pet-wing-near {
+    animation: pet-rub 600ms ease-in-out infinite;
+  }
+
+  /* Meals: the food falls, is bitten three times and is gone. */
+  [data-head="bite"] .pet-head {
+    animation: pet-bite-head var(--pet-ms) ease-in-out both;
+  }
+  [data-beak="bite"] .pet-jaw {
+    animation: pet-bite-jaw var(--pet-ms) ease-in-out both;
+  }
+  .pet-bite {
+    animation: pet-bite var(--pet-ms) both;
+  }
+  [data-body="peck"] .pet-body {
+    animation: pet-peck-body var(--pet-ms) ease-in-out both;
+  }
+  [data-body="peck-down"] .pet-body {
+    animation: pet-peck-down var(--pet-ms) ease-in-out both;
+  }
+  [data-head="catch"] .pet-head {
+    animation: pet-catch-head var(--pet-ms) ease-in-out both;
+  }
+  [data-beak="catch"] .pet-jaw {
+    animation: pet-catch-jaw var(--pet-ms) ease-in-out both;
+  }
+  :is(.pet-prop-cookie, .pet-prop-grape, .pet-prop-peanut, .pet-prop-nut) .pet-bite {
+    animation-name: pet-toss;
+  }
+  .pet-crumb {
+    animation: pet-crumb 500ms ease-in 900ms 3 both;
+  }
+  .pet-crumb:nth-child(even) {
+    animation-delay: 1050ms;
+  }
+  .pet-flame {
+    animation: pet-flame 160ms ease-in-out infinite alternate;
+  }
+  .pet-balloon {
+    transform-origin: 424px 118px;
+    animation: pet-pop 300ms ease-out;
+  }
+
+  /* Going to bed: clock and mask come out of the pocket, one after the other. */
+  [data-body="bed"] .pet-body {
+    animation: pet-bed-body var(--pet-ms) ease-in-out both;
+  }
+  [data-head="bed"] .pet-head {
+    animation: pet-bed-head var(--pet-ms) ease-in-out both;
+  }
+  [data-beak="bed"] .pet-jaw {
+    animation: pet-bed-jaw var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="bed"] .pet-wing-near {
+    animation: pet-bed-near var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="bed"] .pet-wing-far {
+    animation: pet-bed-far var(--pet-ms) ease-in-out both;
+  }
+  [data-body="bed"] .pet-mask {
+    animation: pet-bed-mask var(--pet-ms) ease-in-out both;
+  }
+  [data-body="bed"] .pet-alarm {
+    animation: pet-bed-alarm var(--pet-ms) both;
+  }
+  [data-body="bed"] .pet-hand-minute {
+    animation: pet-bed-minute var(--pet-ms) ease-in-out both;
+  }
+  [data-body="bed"] .pet-hand-hour {
+    animation: pet-bed-hour var(--pet-ms) ease-in-out both;
+  }
+  /* Its own glasses stay until the mask covers them. */
+  [data-body="bed"] .pet-worn-eyes {
+    display: block;
+    animation: pet-bed-glasses var(--pet-ms) both;
+  }
+  [data-body="wake"] .pet-worn-eyes {
+    display: block;
+    animation: pet-wake-glasses var(--pet-ms) both;
+  }
+
+  /* Waking up. The clock, the mask and the bird share one timeline. */
+  [data-body="wake"] .pet-body {
+    animation: pet-wake-body var(--pet-ms) ease-in-out both;
+  }
+  [data-head="wake"] .pet-head {
+    animation: pet-wake-head var(--pet-ms) ease-in-out both;
+  }
+  [data-body="wake"] .pet-crest {
+    animation: pet-wake-crest var(--pet-ms) ease-out both;
+  }
+  [data-wings="wake"] .pet-wing-near {
+    animation: pet-wake-near var(--pet-ms) ease-in-out both;
+  }
+  [data-wings="wake"] .pet-wing-far {
+    animation: pet-wake-far var(--pet-ms) ease-in-out both;
+  }
+  [data-eyes="wake"] .pet-eye {
+    animation: pet-wake-eye var(--pet-ms) both;
+  }
+  [data-body="wake"] .pet-mask {
+    animation: pet-wake-mask var(--pet-ms) ease-in-out both;
+  }
+  [data-body="wake"] .pet-alarm {
+    animation: pet-wake-alarm var(--pet-ms) both;
+  }
+  [data-body="wake"] .pet-alarm-waves {
+    animation: pet-wake-waves var(--pet-ms) linear both;
   }
 
   /* Objects and symbols */
@@ -489,6 +1049,12 @@
   .pet-prop-disc {
     transform-origin: 225px 60px;
   }
+  .pet-question {
+    transform-origin: 242px 20px;
+    animation:
+      pet-pop 300ms ease-out,
+      pet-wonder 900ms ease-in-out 300ms infinite;
+  }
   .pet-prop-steam {
     transform-origin: 200px 80px;
     animation-duration: 400ms;
@@ -497,6 +1063,9 @@
   /* Only when the wait is long. */
   .pet-prop-sweat {
     animation: pet-sweat 1600ms ease-in 5000ms infinite backwards;
+  }
+  [data-body="pant"] .pet-prop-sweat {
+    animation-delay: 0ms;
   }
   .pet-star {
     animation: pet-orbit 1200ms linear infinite;
@@ -527,8 +1096,503 @@
     transform-origin: 445px 628px;
     animation: pet-dropped 600ms ease-in;
   }
+
+  /* Without energy */
+  [data-body="strain"] .pet-body {
+    animation: pet-strain var(--pet-ms) ease-in-out;
+  }
+  [data-weary][data-wings="flap"] .pet-wing-near {
+    animation: pet-flutter-near 900ms ease-in-out infinite;
+  }
+  [data-weary][data-wings="flap"] .pet-wing-far {
+    animation: pet-flutter-far 900ms ease-in-out infinite;
+  }
+  [data-weary][data-wings="wave"] .pet-wing-far {
+    animation-duration: 900ms;
+  }
+  [data-weary][data-wings="scratch"] .pet-wing-near,
+  [data-weary][data-head="shake"] .pet-head {
+    animation-duration: 420ms;
+  }
+  [data-weary] .pet-prop-sweat {
+    animation-name: pet-sweat-weary;
+    animation-delay: 0ms;
+  }
+  [data-weary] .pet-prop-heart {
+    animation-name: pet-heart-weary;
+  }
 }
 
+@keyframes pet-don-phones {
+  0%,
+  20% {
+    transform: translate(102px, 196px) scale(0.36);
+  }
+  /* Two tugs before it comes out. */
+  24% {
+    transform: translate(102px, 180px) scale(0.36);
+  }
+  28% {
+    transform: translate(102px, 194px) scale(0.36);
+    animation-timing-function: ease-out;
+  }
+  38% {
+    transform: translate(142px, 70px) scale(0.6) rotate(24deg);
+  }
+  43% {
+    transform: translate(140px, 96px) scale(0.62) rotate(30deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  57% {
+    transform: translate(40px, -330px) scale(0.95) rotate(-200deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  70% {
+    transform: translateY(12px) scale(1.12, 0.9) rotate(-360deg);
+  }
+  76% {
+    transform: translateY(-10px) scale(0.96, 1.05) rotate(-360deg);
+  }
+  82%,
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes pet-don-wing {
+  0% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  12%,
+  20% {
+    transform: rotate(-58deg);
+  }
+  16%,
+  24% {
+    transform: rotate(-66deg);
+  }
+  28% {
+    transform: rotate(-58deg);
+    animation-timing-function: ease-out;
+  }
+  38% {
+    transform: rotate(-104deg);
+  }
+  43% {
+    transform: rotate(-94deg);
+    animation-timing-function: ease-out;
+  }
+  50%,
+  62% {
+    transform: rotate(-150deg);
+  }
+  78%,
+  90% {
+    transform: rotate(-168deg);
+  }
+  84% {
+    transform: rotate(-160deg);
+  }
+  100% {
+    transform: rotate(-168deg);
+  }
+}
+@keyframes pet-don-far {
+  0%,
+  43%,
+  82%,
+  100% {
+    transform: none;
+  }
+  50%,
+  66% {
+    transform: rotate(-85deg);
+  }
+}
+@keyframes pet-don-body {
+  0%,
+  30% {
+    transform: none;
+  }
+  43% {
+    transform: scale(1.06, 0.92);
+    animation-timing-function: ease-out;
+  }
+  50%,
+  64% {
+    transform: scale(0.96, 1.05);
+  }
+  71% {
+    transform: scale(1.08, 0.88);
+  }
+  78% {
+    transform: scale(0.98, 1.03);
+  }
+  84%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-don-crest {
+  0%,
+  50%,
+  88%,
+  100% {
+    transform: none;
+  }
+  62% {
+    transform: rotate(16deg);
+  }
+  71% {
+    transform: rotate(-36deg);
+  }
+}
+/* Down to the pocket, then after the headphones in the air. */
+@keyframes pet-don-eyes {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  10%,
+  30% {
+    transform: translate(-6px, 20px);
+  }
+  40% {
+    transform: translate(2px, 14px);
+  }
+  56%,
+  62% {
+    transform: translate(-6px, -22px);
+  }
+  71%,
+  76% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes pet-don-pocket {
+  0%,
+  12%,
+  34%,
+  100% {
+    transform: none;
+  }
+  18%,
+  26% {
+    transform: scale(1.12, 1.06);
+  }
+  22% {
+    transform: scale(1.04) rotate(-4deg);
+  }
+}
+@keyframes pet-die-fade {
+  0%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pet-die-stagger {
+  0%,
+  44%,
+  100% {
+    transform: none;
+  }
+  4% {
+    transform: translateY(-34px) scale(0.94, 1.08);
+  }
+  9% {
+    transform: translateX(-16px) rotate(-10deg);
+  }
+  15% {
+    transform: translateX(18px) rotate(13deg);
+  }
+  21% {
+    transform: translateX(-20px) rotate(-14deg);
+  }
+  27% {
+    transform: translateX(12px) rotate(10deg);
+  }
+  /* Stands stiff for a moment. */
+  32%,
+  38% {
+    transform: scale(0.95, 1.05);
+  }
+}
+@keyframes pet-die-topple {
+  0%,
+  38% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  50% {
+    transform: translateY(80px) rotate(-90deg);
+    animation-timing-function: ease-out;
+  }
+  54% {
+    transform: translateY(36px) rotate(-82deg);
+    animation-timing-function: ease-in;
+  }
+  58%,
+  100% {
+    transform: translateY(80px) rotate(-90deg);
+  }
+}
+@keyframes pet-die-twitch {
+  0%,
+  61%,
+  67%,
+  73%,
+  100% {
+    transform: none;
+  }
+  64% {
+    transform: rotate(-24deg);
+  }
+  70% {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes pet-die-crest {
+  0%,
+  30% {
+    transform: none;
+  }
+  5%,
+  20% {
+    transform: rotate(18deg);
+  }
+  50%,
+  100% {
+    transform: rotate(-30deg);
+  }
+}
+/* Clutches its chest, then goes limp. */
+@keyframes pet-die-near {
+  0% {
+    transform: none;
+  }
+  7%,
+  17%,
+  27% {
+    transform: rotate(-84deg);
+  }
+  12%,
+  22% {
+    transform: rotate(-74deg);
+  }
+  38%,
+  50% {
+    transform: rotate(-20deg);
+  }
+  58%,
+  100% {
+    transform: rotate(16deg);
+  }
+}
+@keyframes pet-die-far {
+  0%,
+  38%,
+  100% {
+    transform: none;
+  }
+  6%,
+  18% {
+    transform: rotate(-120deg);
+  }
+  12%,
+  24% {
+    transform: rotate(-60deg);
+  }
+}
+@keyframes pet-die-eye {
+  0% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  29% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pet-die-cross {
+  0%,
+  29% {
+    opacity: 0;
+  }
+  30%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes pet-die-phones {
+  0% {
+    transform: var(--pet-phones-from, none);
+  }
+  5% {
+    transform: translateY(-34px);
+  }
+  9% {
+    transform: translate(-30px, 8px) rotate(-10deg);
+  }
+  15% {
+    transform: translate(58px, 14px) rotate(16deg);
+  }
+  /* Slips off the ear. */
+  21% {
+    transform: translate(20px, 60px) rotate(34deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  31% {
+    transform: translate(190px, 262px) rotate(120deg);
+    animation-timing-function: ease-out;
+  }
+  36% {
+    transform: translate(250px, 170px) rotate(210deg);
+    animation-timing-function: ease-in;
+  }
+  41% {
+    transform: translate(300px, 262px) rotate(300deg);
+    animation-timing-function: ease-out;
+  }
+  44% {
+    transform: translate(322px, 236px) rotate(380deg);
+    animation-timing-function: ease-in;
+  }
+  47%,
+  100% {
+    transform: translate(340px, 262px) rotate(458deg);
+  }
+}
+@keyframes pet-die-ghost {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translateY(150px) scale(0.5);
+  }
+  68% {
+    opacity: 0.9;
+    transform: translate(-14px, 40px) scale(0.85);
+  }
+  76% {
+    transform: translate(16px, -80px);
+  }
+  84% {
+    opacity: 0.9;
+    transform: translate(-14px, -210px);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(10px, -380px);
+  }
+}
+@keyframes pet-doff-phones {
+  0%,
+  18% {
+    transform: none;
+  }
+  30% {
+    transform: translate(50px, -40px) rotate(16deg);
+  }
+  50% {
+    transform: translate(142px, 80px) scale(0.6) rotate(20deg);
+  }
+  62% {
+    transform: translate(102px, 130px) scale(0.36);
+  }
+  72%,
+  100% {
+    transform: translate(102px, 196px) scale(0.36);
+  }
+}
+@keyframes pet-doff-wing {
+  0%,
+  100% {
+    transform: none;
+  }
+  16% {
+    transform: rotate(-168deg);
+  }
+  30% {
+    transform: rotate(-160deg);
+  }
+  50% {
+    transform: rotate(-104deg);
+  }
+  64%,
+  76%,
+  88% {
+    transform: rotate(-58deg);
+  }
+  /* Pats the pocket. */
+  70%,
+  82% {
+    transform: rotate(-68deg);
+  }
+}
+@keyframes pet-doff-eyes {
+  0%,
+  25%,
+  100% {
+    transform: none;
+  }
+  45%,
+  88% {
+    transform: translate(-4px, 20px);
+  }
+}
+@keyframes pet-doff-pocket {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  72% {
+    transform: scale(1.12, 0.94);
+  }
+  84% {
+    transform: scale(1.06, 0.97);
+  }
+}
+@keyframes pet-listen {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: translateY(6px) rotate(5deg);
+  }
+}
+@keyframes pet-press {
+  0%,
+  100% {
+    transform: rotate(-168deg);
+  }
+  50% {
+    transform: rotate(-160deg);
+  }
+}
+@keyframes pet-search {
+  0%,
+  15%,
+  100% {
+    transform: translate(-10px, -10px);
+  }
+  45%,
+  65% {
+    transform: translate(12px, -10px);
+  }
+  80% {
+    transform: scaleY(0.1);
+  }
+}
 @keyframes pet-from-rest {
   from {
     transform: none;
@@ -646,6 +1710,64 @@
     transform: translateY(14px) rotate(16deg);
   }
 }
+@keyframes pet-land {
+  0% {
+    transform: rotate(16deg);
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  80% {
+    transform: translateY(12px) scale(1.03, 0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-land-foot {
+  0% {
+    transform: rotate(50deg) scaleY(0.7);
+  }
+  45% {
+    transform: rotate(-22deg);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-brake-near {
+  0%,
+  40% {
+    transform: rotate(50deg);
+  }
+  20%,
+  60% {
+    transform: rotate(120deg);
+  }
+  80% {
+    transform: rotate(60deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-brake-far {
+  0%,
+  40% {
+    transform: rotate(-50deg);
+  }
+  20%,
+  60% {
+    transform: rotate(-120deg);
+  }
+  80% {
+    transform: rotate(-60deg);
+  }
+  100% {
+    transform: none;
+  }
+}
 @keyframes pet-hop {
   0%,
   100% {
@@ -659,6 +1781,59 @@
   }
   82% {
     transform: scale(1.07, 0.9);
+  }
+}
+@keyframes pet-heave {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.14, 0.8);
+  }
+  52% {
+    transform: translateY(-5%) scale(0.97, 1.04);
+  }
+  70% {
+    transform: scale(1.12, 0.84);
+  }
+}
+@keyframes pet-tumble {
+  0%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.1, 0.84);
+  }
+  24% {
+    transform: translateY(-14%) rotate(-30deg);
+    animation-timing-function: ease-in;
+  }
+  36% {
+    transform: translate(10%, -22%) rotate(-88deg);
+  }
+  /* Rocks on its back until it gets up. */
+  48% {
+    transform: translate(10%, -22%) rotate(-68deg);
+  }
+  60% {
+    transform: translate(10%, -22%) rotate(-94deg);
+  }
+  72% {
+    transform: translate(8%, -18%) rotate(-58deg);
+  }
+  88% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes pet-pant {
+  0%,
+  100% {
+    transform: translateY(26px);
+  }
+  50% {
+    transform: translateY(20px) scale(1.05, 1.03);
   }
 }
 @keyframes pet-spin {
@@ -715,6 +1890,72 @@
   35%,
   70% {
     transform: rotate(38deg);
+  }
+}
+@keyframes pet-jolt {
+  30% {
+    transform: translateY(-24px) scale(0.95, 1.07);
+  }
+  65% {
+    transform: scale(1.05, 0.94);
+  }
+}
+@keyframes pet-wonder {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-8px) rotate(-9deg);
+  }
+  75% {
+    transform: translateY(-8px) rotate(9deg);
+  }
+}
+/* Tilts to one side, then to the other. */
+@keyframes pet-confused {
+  0%,
+  12%,
+  100% {
+    transform: none;
+  }
+  24%,
+  46% {
+    transform: rotate(-16deg);
+  }
+  60%,
+  86% {
+    transform: rotate(14deg);
+  }
+}
+/* Knocks on the headphones, in case they are broken... */
+@keyframes pet-knock {
+  0%,
+  8%,
+  72%,
+  100% {
+    transform: none;
+  }
+  22%,
+  34%,
+  46% {
+    transform: rotate(-168deg);
+  }
+  28%,
+  40% {
+    transform: rotate(-146deg);
+  }
+}
+/* ...and opens the other wing: what now? */
+@keyframes pet-ask {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  70%,
+  88% {
+    transform: rotate(-82deg);
   }
 }
 @keyframes pet-startle {
@@ -958,6 +2199,73 @@
     transform: translateY(-110px);
   }
 }
+@keyframes pet-sweat-weary {
+  0% {
+    opacity: 0;
+    transform: translate(-330px, 40px);
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-330px, 180px);
+  }
+}
+/* Hardly grows, hangs to one side and sinks instead of flying away. */
+@keyframes pet-heart-weary {
+  0% {
+    opacity: 0;
+    transform: translate(50px, 90px) scale(0.2);
+  }
+  35% {
+    opacity: 0.95;
+    transform: translate(58px, 36px) rotate(6deg) scale(0.8);
+  }
+  60% {
+    opacity: 0.85;
+    transform: translate(66px, 54px) rotate(16deg) scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(80px, 170px) rotate(30deg) scale(0.55);
+  }
+}
+/* Means to hop, but its feet stay on the ground. */
+@keyframes pet-strain {
+  0%,
+  100% {
+    transform: translateY(26px);
+  }
+  30% {
+    transform: translateY(40px) scale(1.06, 0.92);
+  }
+  52% {
+    transform: translateY(4px) scale(0.98, 1.03);
+  }
+  72% {
+    transform: translateY(38px) scale(1.05, 0.94);
+  }
+}
+@keyframes pet-flutter-near {
+  0%,
+  100% {
+    transform: rotate(6deg);
+  }
+  50% {
+    transform: rotate(40deg);
+  }
+}
+@keyframes pet-flutter-far {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(-40deg);
+  }
+}
 @keyframes pet-break-left {
   0%,
   25% {
@@ -1101,5 +2409,842 @@
   }
   70% {
     transform: rotate(6deg);
+  }
+}
+@keyframes pet-grind {
+  0%,
+  100% {
+    transform: translate(-14px, 30px) rotate(-6deg) scale(1.04, 0.93);
+  }
+  25%,
+  75% {
+    transform: translateY(46px) scale(1.08, 0.86);
+  }
+  50% {
+    transform: translate(14px, 30px) rotate(6deg) scale(1.04, 0.93);
+  }
+}
+@keyframes pet-twerk {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(24deg);
+  }
+}
+@keyframes pet-lean-back {
+  0%,
+  50%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  /* The second dip is shallower. */
+  20% {
+    transform: translateY(32px) rotate(-14deg) scale(1.05, 0.93);
+  }
+  70% {
+    transform: translateY(18px) rotate(-3deg) scale(1.03, 0.96);
+  }
+}
+@keyframes pet-swag-near {
+  0%,
+  100% {
+    transform: rotate(18deg);
+  }
+  50% {
+    transform: rotate(104deg);
+  }
+}
+@keyframes pet-swag-far {
+  0%,
+  100% {
+    transform: rotate(-118deg);
+  }
+  50% {
+    transform: rotate(-34deg);
+  }
+}
+@keyframes pet-groove {
+  0%,
+  100% {
+    transform: rotate(2deg);
+  }
+  25% {
+    transform: translate(10px, 20px) rotate(11deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+  75% {
+    transform: translate(-8px, 20px) rotate(-5deg);
+  }
+}
+@keyframes pet-flow {
+  0%,
+  50%,
+  100% {
+    transform: rotate(-104deg);
+  }
+  20% {
+    transform: rotate(-52deg);
+  }
+  35% {
+    transform: rotate(-88deg);
+  }
+  70% {
+    transform: rotate(-66deg);
+  }
+}
+@keyframes pet-samba {
+  0%,
+  100% {
+    transform: translateX(-10px) rotate(-5deg);
+  }
+  25%,
+  75% {
+    transform: translateY(12px);
+  }
+  50% {
+    transform: translateX(10px) rotate(5deg);
+  }
+}
+@keyframes pet-arms-near {
+  0%,
+  100% {
+    transform: rotate(30deg);
+  }
+  50% {
+    transform: rotate(66deg);
+  }
+}
+@keyframes pet-arms-far {
+  0%,
+  100% {
+    transform: rotate(-78deg);
+  }
+  50% {
+    transform: rotate(-42deg);
+  }
+}
+@keyframes pet-two-step {
+  0%,
+  100% {
+    transform: translateX(-14%);
+  }
+  22% {
+    transform: none;
+  }
+  44%,
+  50% {
+    transform: translateX(14%);
+  }
+  72% {
+    transform: none;
+  }
+  94% {
+    transform: translateX(-14%);
+  }
+}
+@keyframes pet-strum {
+  0%,
+  100% {
+    transform: rotate(-34deg);
+  }
+  50% {
+    transform: rotate(-62deg);
+  }
+}
+@keyframes pet-jump {
+  0%,
+  100% {
+    transform: scale(1.07, 0.9);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-15%) scale(0.97, 1.04);
+    animation-timing-function: ease-in;
+  }
+}
+
+@keyframes pet-rub {
+  0%,
+  100% {
+    transform: rotate(-46deg);
+  }
+  50% {
+    transform: rotate(-62deg) translateY(12px);
+  }
+}
+@keyframes pet-bite {
+  0% {
+    transform: translateY(-640px);
+    animation-timing-function: ease-in;
+  }
+  18% {
+    transform: none;
+  }
+  22% {
+    transform: translateY(-16px);
+  }
+  26%,
+  36% {
+    transform: none;
+  }
+  40%,
+  54% {
+    transform: translateX(8px) scale(0.76);
+  }
+  58%,
+  72% {
+    transform: translateX(16px) scale(0.48);
+  }
+  76%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes pet-bite-head {
+  0%,
+  26%,
+  47%,
+  65%,
+  84%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: rotate(-10deg);
+  }
+  38%,
+  56%,
+  74% {
+    transform: translate(8px, 10px) rotate(16deg);
+  }
+}
+@keyframes pet-bite-jaw {
+  0%,
+  26%,
+  40%,
+  50%,
+  58%,
+  68%,
+  76%,
+  84%,
+  92%,
+  100% {
+    transform: none;
+  }
+  35%,
+  53%,
+  71% {
+    transform: rotate(26deg);
+  }
+  45%,
+  63%,
+  80%,
+  88% {
+    transform: rotate(10deg);
+  }
+}
+/* Reaches a button at its feet; pet.tsx presses the button at the same moments. */
+@keyframes pet-peck-down {
+  0%,
+  22%,
+  90%,
+  100% {
+    transform: none;
+  }
+  32%,
+  44%,
+  56%,
+  68% {
+    transform: rotate(34deg);
+  }
+  38%,
+  50%,
+  62%,
+  74% {
+    transform: rotate(58deg);
+  }
+}
+@keyframes pet-peck-body {
+  0%,
+  22%,
+  90%,
+  100% {
+    transform: none;
+  }
+  32%,
+  44%,
+  56%,
+  68% {
+    transform: rotate(30deg);
+  }
+  38%,
+  50%,
+  62%,
+  74% {
+    transform: rotate(44deg);
+  }
+}
+/* Up from the wing, over the head and into the beak. */
+@keyframes pet-toss {
+  0% {
+    transform: translateY(-640px);
+    animation-timing-function: ease-in;
+  }
+  16%,
+  26% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  46% {
+    transform: translate(-20px, -480px) rotate(300deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  64% {
+    transform: translate(-46px, -190px) rotate(520deg) scale(0.8);
+  }
+  68%,
+  100% {
+    transform: translate(-70px, -160px) rotate(540deg) scale(0);
+  }
+}
+@keyframes pet-catch-head {
+  0%,
+  26%,
+  80%,
+  100% {
+    transform: none;
+  }
+  44%,
+  62% {
+    transform: rotate(-32deg);
+  }
+  68% {
+    transform: rotate(-10deg);
+  }
+}
+@keyframes pet-catch-jaw {
+  0%,
+  36%,
+  66%,
+  76%,
+  86%,
+  96%,
+  100% {
+    transform: none;
+  }
+  46%,
+  63% {
+    transform: rotate(34deg);
+  }
+  71%,
+  81%,
+  91% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes pet-crumb {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(10px, 200px);
+    opacity: 0;
+  }
+}
+@keyframes pet-flame {
+  from {
+    transform: scale(0.8, 0.9);
+  }
+  to {
+    transform: scale(1.1, 1.05) rotate(3deg);
+  }
+}
+
+@keyframes pet-bed-body {
+  0%,
+  18% {
+    transform: none;
+  }
+  /* Leans over the clock. */
+  25%,
+  48% {
+    transform: rotate(7deg);
+  }
+  54%,
+  80% {
+    transform: none;
+  }
+  87% {
+    transform: scale(0.97, 1.05);
+  }
+  100% {
+    transform: translateY(40px);
+  }
+}
+@keyframes pet-bed-head {
+  0%,
+  100% {
+    transform: none;
+  }
+  6%,
+  14% {
+    transform: rotate(14deg);
+  }
+  24%,
+  36% {
+    transform: rotate(12deg);
+  }
+  /* Is it the right time? */
+  40%,
+  46% {
+    transform: rotate(2deg);
+  }
+  /* It is. */
+  49% {
+    transform: rotate(14deg);
+  }
+  53% {
+    transform: rotate(-2deg);
+  }
+  59% {
+    transform: rotate(12deg);
+  }
+  68%,
+  76% {
+    transform: rotate(-4deg);
+  }
+  84%,
+  89% {
+    transform: rotate(-18deg);
+  }
+  100% {
+    transform: translate(-14px, 40px) rotate(16deg);
+  }
+}
+@keyframes pet-bed-jaw {
+  0%,
+  79%,
+  94%,
+  100% {
+    transform: none;
+  }
+  84%,
+  89% {
+    transform: rotate(28deg);
+  }
+}
+@keyframes pet-bed-near {
+  0%,
+  22%,
+  52%,
+  84%,
+  100% {
+    transform: none;
+  }
+  6%,
+  10% {
+    transform: rotate(-62deg);
+  }
+  15% {
+    transform: rotate(-88deg) scaleY(1.2);
+  }
+  58%,
+  61% {
+    transform: rotate(-62deg);
+  }
+  69%,
+  76% {
+    transform: rotate(-140deg) scaleY(1.35);
+  }
+}
+/* Four turns of the button on the top. */
+@keyframes pet-bed-far {
+  0%,
+  16%,
+  54%,
+  100% {
+    transform: none;
+  }
+  23%,
+  29%,
+  35%,
+  41% {
+    transform: rotate(-66deg);
+  }
+  26%,
+  32%,
+  38%,
+  44% {
+    transform: rotate(-54deg);
+  }
+  48% {
+    transform: rotate(-60deg);
+  }
+}
+@keyframes pet-bed-alarm {
+  0%,
+  8% {
+    transform: translate(-164px, -100px) scale(0.28);
+    opacity: 0;
+  }
+  10% {
+    transform: translate(-164px, -116px) scale(0.32);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  15% {
+    transform: translate(-60px, -170px) scale(0.75) rotate(-10deg);
+    animation-timing-function: ease-in;
+  }
+  20% {
+    transform: scale(1.12, 0.86);
+  }
+  22%,
+  26%,
+  32%,
+  38%,
+  44%,
+  100% {
+    transform: none;
+  }
+  24%,
+  30%,
+  36%,
+  42% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes pet-bed-minute {
+  0%,
+  23% {
+    transform: rotate(-60deg);
+  }
+  26%,
+  29% {
+    transform: rotate(120deg);
+  }
+  32%,
+  35% {
+    transform: rotate(330deg);
+  }
+  38%,
+  41% {
+    transform: rotate(540deg);
+  }
+  44%,
+  100% {
+    transform: rotate(720deg);
+  }
+}
+@keyframes pet-bed-hour {
+  0%,
+  23% {
+    transform: rotate(-120deg);
+  }
+  44%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-bed-mask {
+  0%,
+  59% {
+    transform: translate(-14px, 262px) scale(0.22);
+    opacity: 0;
+  }
+  61% {
+    transform: translate(-14px, 244px) scale(0.3);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-4px, -30px) scale(1.04) rotate(-6deg);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pet-bed-glasses {
+  0%,
+  68% {
+    opacity: 1;
+  }
+  71%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pet-wake-glasses {
+  0%,
+  88% {
+    opacity: 0;
+  }
+  94%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes pet-wake-body {
+  0%,
+  26% {
+    transform: translateY(40px);
+  }
+  /* It jumps. */
+  31% {
+    transform: translateY(-46px) scale(0.93, 1.1);
+  }
+  36% {
+    transform: translateY(8px) scale(1.06, 0.93);
+  }
+  40%,
+  74% {
+    transform: none;
+  }
+  80%,
+  84% {
+    transform: rotate(7deg);
+  }
+  92%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-wake-head {
+  0%,
+  26% {
+    transform: translate(-14px, 40px) rotate(16deg);
+  }
+  31% {
+    transform: translateY(-10px) rotate(-14deg);
+  }
+  /* Looks for the noise without seeing anything. */
+  37% {
+    transform: rotate(6deg);
+  }
+  42% {
+    transform: rotate(-8deg);
+  }
+  48%,
+  53% {
+    transform: rotate(4deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  68% {
+    transform: rotate(10deg);
+  }
+  74% {
+    transform: none;
+  }
+  80%,
+  94% {
+    transform: rotate(13deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-wake-crest {
+  0%,
+  26%,
+  54%,
+  100% {
+    transform: none;
+  }
+  32% {
+    transform: rotate(28deg);
+  }
+  40% {
+    transform: rotate(-16deg);
+  }
+}
+@keyframes pet-wake-near {
+  0%,
+  26%,
+  78%,
+  100% {
+    transform: none;
+  }
+  32% {
+    transform: rotate(80deg);
+  }
+  39% {
+    transform: rotate(20deg);
+  }
+  47%,
+  52% {
+    transform: rotate(-140deg) scaleY(1.35);
+  }
+  58% {
+    transform: rotate(-150deg) scaleY(1.4);
+  }
+  /* Down to the pocket with the mask. */
+  69%,
+  72% {
+    transform: rotate(-62deg);
+  }
+}
+@keyframes pet-wake-far {
+  0%,
+  26%,
+  40%,
+  70% {
+    transform: none;
+  }
+  32% {
+    transform: rotate(-90deg);
+  }
+  76% {
+    transform: rotate(-100deg);
+    animation-timing-function: ease-in;
+  }
+  /* On the button of the clock, which it then picks up. */
+  79%,
+  84% {
+    transform: rotate(-56deg);
+  }
+  89% {
+    transform: rotate(-74deg);
+  }
+  95% {
+    transform: rotate(-10deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Behind the mask nobody sees them open. */
+@keyframes pet-wake-eye {
+  0%,
+  55% {
+    transform: scaleY(0.15);
+  }
+  60%,
+  63% {
+    transform: scaleY(0.6);
+  }
+  65% {
+    transform: scaleY(0.1);
+  }
+  68%,
+  80% {
+    transform: scale(1.12);
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pet-wake-mask {
+  0%,
+  51% {
+    transform: none;
+    opacity: 1;
+  }
+  58% {
+    transform: translate(-6px, -70px) rotate(-8deg);
+    opacity: 1;
+  }
+  64% {
+    transform: translate(60px, 60px) scale(0.7) rotate(10deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-14px, 244px) scale(0.3);
+    opacity: 1;
+  }
+  72%,
+  100% {
+    transform: translate(-14px, 262px) scale(0.22);
+    opacity: 0;
+  }
+}
+/* Hops, ringing, until the wing comes down. Then back to the pocket. */
+@keyframes pet-wake-alarm {
+  0%,
+  4% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  9%,
+  19%,
+  29%,
+  39%,
+  49%,
+  59%,
+  69% {
+    transform: translateY(-58px) rotate(-13deg);
+    animation-timing-function: ease-in;
+  }
+  14%,
+  24%,
+  34%,
+  44%,
+  54%,
+  64%,
+  74% {
+    transform: rotate(9deg) scale(1.08, 0.9);
+    animation-timing-function: ease-out;
+  }
+  77% {
+    transform: translateY(-14px);
+  }
+  79.5% {
+    transform: scale(1.16, 0.78);
+  }
+  82%,
+  85% {
+    transform: none;
+    opacity: 1;
+  }
+  90% {
+    transform: translate(-50px, -160px) scale(0.75) rotate(-10deg);
+  }
+  95% {
+    transform: translate(-164px, -116px) scale(0.32);
+    opacity: 1;
+  }
+  97%,
+  100% {
+    transform: translate(-164px, -100px) scale(0.28);
+    opacity: 0;
+  }
+}
+@keyframes pet-wake-waves {
+  0%,
+  3%,
+  11.5%,
+  21.5%,
+  31.5%,
+  41.5%,
+  51.5%,
+  61.5%,
+  71.5% {
+    opacity: 0.25;
+  }
+  6%,
+  16%,
+  26%,
+  36%,
+  46%,
+  56%,
+  66%,
+  76% {
+    opacity: 1;
+  }
+  79%,
+  100% {
+    opacity: 0;
   }
 }

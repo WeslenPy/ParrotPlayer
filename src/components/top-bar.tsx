@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
+import { HistoryInput } from "@/components/search-history";
 import { SettingsButton } from "@/components/settings-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { providerLabel } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { useOnline } from "@/stores/online";
@@ -27,15 +27,13 @@ function GlobalSearch() {
   return (
     <div className="relative w-full max-w-md">
       <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
-      <Input
+      <HistoryInput
         ref={input}
         value={search}
-        onChange={(e) => useUi.setState({ search: e.target.value, view: { name: "discover" } })}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        onChange={(search) => useUi.setState({ search, view: { name: "discover" } })}
         placeholder={label}
         aria-label={label}
         aria-keyshortcuts="Control+K"
-        spellCheck={false}
         className="h-11 rounded-full border-transparent bg-secondary px-11 text-sm transition-colors hover:bg-accent dark:bg-secondary dark:hover:bg-accent"
       />
       {search ? (

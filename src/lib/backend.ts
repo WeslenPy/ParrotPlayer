@@ -53,7 +53,7 @@ export const backend = {
     invoke<Track[]>("search_provider", { provider, query }),
   /** `fresh` ignores an address found earlier, which may have expired. */
   resolveStream: (id: string, fresh = false) =>
-    invoke<{ url: string; hls: boolean }>("resolve_stream", { id, fresh }),
+    invoke<{ url: string; hls: boolean; tags: string }>("resolve_stream", { id, fresh }),
 
   getSettings: () => invoke<Settings>("get_settings"),
   /** Folder picker; null when cancelled. */

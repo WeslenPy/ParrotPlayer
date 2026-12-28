@@ -20,6 +20,9 @@ interface ApiTrack {
   id: string;
   title: string;
   duration: number;
+  genre?: string | null;
+  /** Separated by commas. */
+  tags?: string | null;
   permalink?: string;
   is_downloadable?: boolean;
   is_stream_gated?: boolean;
@@ -36,6 +39,7 @@ export function toTrack(t: ApiTrack): Track {
     title: t.title,
     artist: t.user.name,
     duration: t.duration,
+    genre: [t.genre, t.tags].filter(Boolean).join(", "),
     artwork: typeof artwork === "string" ? artwork : null,
     downloadable: Boolean(t.is_downloadable && t.access?.download),
     permalink: t.permalink,

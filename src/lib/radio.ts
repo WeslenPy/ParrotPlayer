@@ -24,12 +24,14 @@ interface Station {
 }
 
 function toTrack(s: Station): Track {
-  const tags = s.tags.split(",").filter(Boolean).slice(0, 2).join(", ");
+  const tags = s.tags.split(",").filter(Boolean);
   return {
     id: `radio:${s.stationuuid}`,
     source: "radio",
     title: s.name.trim(),
-    artist: tags || s.country,
+    artist: tags.slice(0, 2).join(", ") || s.country,
+    // Further down the list they stop describing the station.
+    genre: tags.slice(0, 3).join(", "),
     duration: 0,
     artwork: s.favicon || null,
     streamUrl: s.url_resolved,

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
+import { HistoryInput } from "@/components/search-history";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -43,21 +44,30 @@ export function SearchInput(props: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** Remembers the searches and offers them again. */
+  history?: boolean;
 }) {
+  const field = {
+    value: props.value,
+    enterKeyHint: "search",
+    placeholder: props.placeholder,
+    "aria-label": props.placeholder,
+    className: "rounded-full px-8 compact:h-11 compact:rounded-lg compact:pr-11 rail:h-10",
+  } as const;
   return (
     <div className="relative">
       <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        // Dismisses the on-screen keyboard; results are already live.
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        enterKeyHint="search"
-        placeholder={props.placeholder}
-        aria-label={props.placeholder}
-        spellCheck={false}
-        className="rounded-full px-8 compact:h-11 compact:rounded-lg compact:pr-11 rail:h-10"
-      />
+      {props.history ? (
+        <HistoryInput {...field} onChange={props.onChange} />
+      ) : (
+        <Input
+          {...field}
+          onChange={(e) => props.onChange(e.target.value)}
+          // Dismisses the on-screen keyboard; results are already live.
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          spellCheck={false}
+        />
+      )}
       {props.value && (
         <Button
           variant="ghost"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createQueue } from "@/lib/queue";
 import type { Track } from "@/lib/types";
-import { senseCollection, senseLibrary, sensePlayer, senseUi } from "./senses";
+import { hears, senseCollection, senseLibrary, sensePlayer, senseUi } from "./senses";
 import type { PlayerView } from "./senses";
 
 const track = (id: string): Track => ({ id, source: "local", title: id, artist: "", duration: 100 });
@@ -18,14 +18,13 @@ const player: PlayerView = {
   muted: false,
   failures: 0,
 };
-const sense = (now: Partial<PlayerView>, before: Partial<PlayerView> = {}) =>
-  sensePlayer({ ...player, ...before, ...now }, { ...player, ...before })?.kind;
+const sense = (now: Partial<PlayerView>, before: Partial<PlayerView> = {}, heard = true) =>
+  sensePlayer({ ...player, ...before, ...now }, { ...player, ...before }, heard)?.kind;
 
 describe("sensePlayer", () => {
-  it("notices play and pause, but not buffering", () => {
-    expect(sense({ playing: true }, { playing: false })).toBe("start");
-    expect(sense({ playing: false })).toBe("pause");
-    expect(sense({ playing: false, loading: true })).toBeUndefined();
+  it("notices music cut short, but not what had not begun", () => {
+    expect(sense({ playing: false })).toBe("cut");
+    expect(sense({ playing: false }, {}, false)).toBeUndefined();
     expect(sense({ position: 50.3 })).toBeUndefined();
   });
 
@@ -37,7 +36,7 @@ describe("sensePlayer", () => {
   });
 
   it("notices jumps in both directions", () => {
-    const jump = (position: number) => sensePlayer({ ...player, position }, player);
+    const jump = (position: number) => sensePlayer({ ...player, position }, player, true);
     expect(jump(80)).toEqual({ kind: "seek", facing: 1 });
     expect(jump(10)).toEqual({ kind: "seek", facing: -1 });
   });
@@ -60,6 +59,25 @@ describe("sensePlayer", () => {
     expect(sense({ repeat: "one" })).toBe("repeat-one");
     expect(sense({ muted: true })).toBe("mute");
     expect(sense({ failures: 1, playing: false })).toBe("failed");
+  });
+});
+
+describe("hears", () => {
+  const hear = (was: boolean, now: Partial<PlayerView>, before: Partial<PlayerView> = {}) =>
+    hears(was, { ...player, ...before, ...now }, { ...player, ...before });
+
+  it("waits for the clock of the track to move", () => {
+    expect(hear(false, { loading: true }, { playing: false })).toBe(false);
+    expect(hear(false, { playing: true, loading: false }, { playing: false, loading: true })).toBe(false);
+    expect(hear(false, { volume: 1 } as Partial<PlayerView>)).toBe(false);
+    expect(hear(false, { position: 50.2 })).toBe(true);
+    expect(hear(true, {})).toBe(true);
+  });
+
+  it("stops with a pause, buffering or another track", () => {
+    expect(hear(true, { playing: false })).toBe(false);
+    expect(hear(true, { loading: true })).toBe(false);
+    expect(hear(true, { index: 1, position: 0 })).toBe(false);
   });
 });
 

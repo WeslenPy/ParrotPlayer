@@ -21,7 +21,9 @@ function Playing({ track }: { track: Track }) {
   const index = usePlayer((s) => s.index);
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-      <Cover track={track} className="aspect-square h-auto w-full rounded-lg shadow-xl shadow-black/15 dark:shadow-black/40" />
+      <div data-perch="cover">
+        <Cover track={track} className="aspect-square h-auto w-full rounded-lg shadow-xl shadow-black/15 dark:shadow-black/40" />
+      </div>
       <div className="flex items-start gap-1">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-xl leading-snug font-bold">{track.title}</p>
@@ -30,7 +32,7 @@ function Playing({ track }: { track: Track }) {
         <FavoriteButton track={track} className="text-muted-foreground" />
         <TrackMenu track={track} />
       </div>
-      <dl className="space-y-3 rounded-lg bg-secondary p-4 text-sm">
+      <dl data-perch="origin" className="space-y-3 rounded-lg bg-secondary p-4 text-sm">
         {track.album && (
           <div>
             <dt className="text-xs text-muted-foreground">Álbum</dt>
@@ -43,7 +45,7 @@ function Playing({ track }: { track: Track }) {
         </div>
       </dl>
       {next && (
-        <section className="rounded-lg bg-secondary p-2">
+        <section data-perch="next" className="rounded-lg bg-secondary p-2">
           <div className="flex items-center justify-between px-2 py-1">
             <h3 className="text-sm font-semibold">A seguir</h3>
             <Button

@@ -9,7 +9,7 @@ export function useBackButton() {
   useEffect(() => {
     if (!isAndroid) return;
     const listener = onBackButtonPress(() => {
-      const menu = document.querySelector("[role=menu]");
+      const menu = document.querySelector("[role=menu], [role=combobox][aria-expanded=true]");
       if (menu) menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       else if (!goBack()) void backend.moveToBackground();
     });

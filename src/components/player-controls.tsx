@@ -29,6 +29,8 @@ export function PlayButton({ className }: { className?: string }) {
   return (
     <Button
       size="icon-lg"
+      // The parrot pecks it; see src/components/pet/pet.tsx.
+      data-peck
       aria-label={playing || loading ? "Pausar" : "Tocar"}
       disabled={!track}
       onClick={usePlayer.getState().toggle}

@@ -168,8 +168,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     try {
       await new Promise((done) => setTimeout(done, RESOLVE_DELAY));
       if (pendingKey !== key) return;
-      const source = await backend.resolveStream(track.id, fresh);
+      const { tags, ...source } = await backend.resolveStream(track.id, fresh);
       if (pendingKey !== key) return;
+      // YouTube only tells them here, not in the search.
+      if (tags && !track.genre) {
+        set((s) => ({
+          items: s.items.map((item) =>
+            item.key === key ? { ...item, track: { ...track, genre: tags } } : item,
+          ),
+        }));
+      }
       // Meanwhile the queue may have been shuffled and the seek bar moved.
       const { items, position } = get();
       start(items.findIndex((item) => item.key === key), source, position);

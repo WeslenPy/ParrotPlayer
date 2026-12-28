@@ -27,6 +27,7 @@ import { DiscoverView } from "@/views/discover";
 import { DownloadsView } from "@/views/downloads";
 import { FavoritesView } from "@/views/favorites";
 import { LibraryView } from "@/views/library";
+import { PetView } from "@/views/pet";
 import { PlaylistView } from "@/views/playlist";
 import { PlaylistsView } from "@/views/playlists";
 import { RadioView } from "@/views/radio";
@@ -58,6 +59,8 @@ function CurrentView() {
       return <FavoritesView />;
     case "playlists":
       return <PlaylistsView />;
+    case "pet":
+      return <PetView />;
     case "settings":
       return <SettingsView />;
     case "playlist":
@@ -71,8 +74,13 @@ function AppPet() {
   const ready = usePet((s) => s.ready);
   const hasTrack = usePlayer((s) => currentTrack(s) !== undefined);
   const playerOpen = useUi((s) => s.playerOpen);
-  const covered = useCompact() && playerOpen && hasTrack;
-  const active = shown && ready;
+  // Its own screen has it too, larger.
+  const visiting = useUi((s) => s.view.name === "pet");
+  const compact = useCompact();
+  const covered = visiting || (compact && playerOpen && hasTrack);
+  // Turned off, it stays until the end of its last scene.
+  const dying = usePet((s) => s.reaction === "death");
+  const active = ready && (shown || dying);
   useEffect(() => (active ? startPet() : undefined), [active]);
   return active && !covered ? <Pet /> : null;
 }

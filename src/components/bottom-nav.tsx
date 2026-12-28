@@ -4,7 +4,7 @@ import type { View } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { navigate, useUi } from "@/stores/ui";
 
-const TABS: { name: Exclude<View["name"], "playlist" | "favorites" | "settings">; icon: LucideIcon; label: string }[] = [
+const TABS: { name: Exclude<View["name"], "playlist" | "favorites" | "settings" | "pet">; icon: LucideIcon; label: string }[] = [
   { name: "discover", icon: Compass, label: "Descobrir" },
   { name: "radio", icon: RadioTower, label: "Rádios" },
   { name: "library", icon: HardDrive, label: "Biblioteca" },

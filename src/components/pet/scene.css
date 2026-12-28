@@ -1,0 +1,167 @@
+/* Where the parrot lives in its own screen: day in the light theme, night in the dark one
+   or while it sleeps. */
+.pet-scene {
+  --sky-top: #6ec6ff;
+  --sky-low: #d9f4ff;
+  --orb: #ffe27a;
+  --cloud: #ffffff;
+  --far: #a5dcb4;
+  --mid: #6cc68c;
+  --near: #3aa76d;
+  --grass: #2a8a58;
+  --trunk: #8a5a34;
+  --bark: #9a6236;
+  --bark-edge: #6f4323;
+  background: linear-gradient(var(--sky-top), var(--sky-low) 80%);
+}
+.dark .pet-scene,
+.pet-scene[data-night] {
+  --sky-top: #10183c;
+  --sky-low: #45407f;
+  --orb: #f4efcf;
+  --cloud: #5d5f9e;
+  --far: #373f78;
+  --mid: #274a67;
+  --near: #1d4f4d;
+  --grass: #143b38;
+  --trunk: #3b2b33;
+  --bark: #7a4c2c;
+  --bark-edge: #4f2f1b;
+}
+.scene-orb {
+  fill: var(--orb);
+}
+.scene-cloud {
+  fill: var(--cloud);
+  opacity: 0.85;
+}
+.scene-far {
+  fill: var(--far);
+}
+.scene-mid {
+  fill: var(--mid);
+}
+.scene-near {
+  fill: var(--near);
+}
+.scene-grass {
+  fill: var(--grass);
+}
+.scene-trunk {
+  fill: var(--trunk);
+}
+.scene-stars {
+  display: none;
+}
+.dark .scene-stars,
+[data-night] .scene-stars {
+  display: inline;
+}
+.pet-branch {
+  background: var(--bark);
+  border-bottom: 5px solid var(--bark-edge);
+  border-radius: 0 999px 999px 0;
+}
+/* The world loses its colors with it. */
+.pet-scene-art {
+  transition: filter 600ms;
+}
+.pet-scene[data-sick] .pet-scene-art {
+  filter: saturate(0.45) brightness(0.85);
+}
+
+.pet-scene[data-night] .pet-scene-art {
+  filter: brightness(0.7);
+}
+
+/* Solid pieces that sink when pressed. */
+.game-press {
+  box-shadow: 0 4px 0 var(--edge);
+  transition:
+    transform 80ms,
+    box-shadow 80ms;
+}
+.game-press:active:not([aria-disabled="true"], :disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--edge);
+}
+
+.pet-gain {
+  position: absolute;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-cloud {
+    animation: scene-drift 28s ease-in-out infinite alternate;
+  }
+  .scene-cloud-2 {
+    animation-duration: 40s;
+    animation-direction: alternate-reverse;
+  }
+  .scene-stars > * {
+    animation: scene-twinkle 2.4s ease-in-out infinite alternate;
+  }
+  .scene-stars > :nth-child(2n) {
+    animation-delay: -1.2s;
+  }
+  .pet-gain {
+    animation: pet-gain 1300ms ease-out both;
+  }
+  .game-bump {
+    animation: game-bump 300ms ease-out;
+  }
+  .game-notice {
+    animation: game-notice 220ms ease-out;
+  }
+  .game-alert {
+    animation: game-alert 900ms ease-in-out infinite;
+  }
+}
+
+@keyframes scene-drift {
+  from {
+    transform: translateX(-50px);
+  }
+  to {
+    transform: translateX(60px);
+  }
+}
+@keyframes scene-twinkle {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes pet-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-56px);
+  }
+}
+@keyframes game-bump {
+  40% {
+    transform: scale(1.18);
+  }
+}
+@keyframes game-notice {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+}
+@keyframes game-alert {
+  50% {
+    transform: scale(1.15);
+  }
+}

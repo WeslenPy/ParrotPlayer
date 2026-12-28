@@ -22,7 +22,18 @@ export interface PlayerView extends Queue {
   failures: number;
 }
 
-export function sensePlayer(now: PlayerView, before: PlayerView): Moment | null {
+/**
+ * Whether sound is coming out. Playing is not enough: a stream may take seconds
+ * to begin, and only then does its clock move.
+ */
+export function hears(was: boolean, now: PlayerView, before: PlayerView): boolean {
+  if (!now.playing || now.loading) return false;
+  if (now.items[now.index]?.key !== before.items[before.index]?.key) return false;
+  return was || (before.playing && !before.loading && now.position > before.position);
+}
+
+/** `heard` tells whether sound was coming out until now. */
+export function sensePlayer(now: PlayerView, before: PlayerView, heard: boolean): Moment | null {
   if (now.failures > before.failures) return { kind: "failed" };
   if (now.muted !== before.muted) return { kind: now.muted ? "mute" : "unmute" };
   if (now.shuffled && !before.shuffled) return { kind: "shuffle" };
@@ -41,13 +52,12 @@ export function sensePlayer(now: PlayerView, before: PlayerView): Moment | null 
   const added = now.items.length - before.items.length;
   if (added) return { kind: added > 0 ? "enqueued" : "swept" };
 
-  if (now.playing && !before.playing) return { kind: "start" };
   const ending = before.duration > 0 && before.position >= before.duration - NEAR_END;
   if (ending) {
     const finished = !now.playing && now.position === 0 && now.repeat === "off";
     return finished && before.position > 0 ? { kind: "finished" } : null;
   }
-  if (!now.playing && before.playing && !now.loading) return { kind: "pause" };
+  if (heard && !now.playing) return { kind: "cut" };
   const jump = now.position - before.position;
   if (now.duration > 0 && Math.abs(jump) > SEEK_JUMP) {
     return { kind: "seek", facing: jump > 0 ? 1 : -1 };
@@ -102,6 +112,8 @@ export function senseUi(now: UiView, before: UiView): Moment | null {
         return { kind: "view-radio" };
       case "favorites":
         return { kind: "view-favorites" };
+      case "pet":
+        return { kind: "greet", facing: 1 };
       case "settings":
         return { kind: "view-settings", facing: "center" };
       default:

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { House, Plus, RadioTower } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CollectionArt } from "@/components/collection-art";
+import { ParrotIcon } from "@/components/pet/parrot-icon";
+import { HungerDot } from "@/components/pet/pet-button";
 import { Button } from "@/components/ui/button";
 import { countTracks } from "@/lib/format";
 import type { Track, View } from "@/lib/types";
@@ -19,7 +21,7 @@ const useActive = (target: View) =>
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function NavItem(props: { view: View; icon: LucideIcon; label: string; onClick?: () => void }) {
+function NavItem(props: { view: View; icon: LucideIcon; label: string; badge?: ReactNode; onClick?: () => void }) {
   const active = useActive(props.view);
   return (
     <button
@@ -36,7 +38,10 @@ function NavItem(props: { view: View; icon: LucideIcon; label: string; onClick?:
         active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <props.icon className={cn("size-6 shrink-0", active && "text-primary")} aria-hidden />
+      <span className="relative shrink-0">
+        <props.icon className={cn("size-6", active && "text-primary")} aria-hidden />
+        {props.badge}
+      </span>
       <span className="narrow:sr-only">{props.label}</span>
     </button>
   );
@@ -86,6 +91,7 @@ export function Sidebar() {
           onClick={() => useUi.setState({ search: "" })}
         />
         <NavItem view={{ name: "radio" }} icon={RadioTower} label="Rádios" />
+        <NavItem view={{ name: "pet" }} icon={ParrotIcon} label="Papagaio" badge={<HungerDot />} />
       </Panel>
       <Panel perch="library" className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between px-3 narrow:justify-center">

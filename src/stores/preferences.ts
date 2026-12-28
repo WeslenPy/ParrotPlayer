@@ -17,6 +17,8 @@ interface Preferences {
   pet: boolean;
   /** Lets it change places by itself. */
   petWanders: boolean;
+  /** Shows what is in each food, in the screen of the parrot. */
+  petFacts: boolean;
 }
 
 /** Choices that only matter to the interface; read synchronously at startup. */
@@ -29,6 +31,7 @@ export const usePreferences = create<Preferences>()(
       rescanOnStart: true,
       pet: true,
       petWanders: true,
+      petFacts: true,
     }),
     { name: "parrotplayer.preferences" },
   ),

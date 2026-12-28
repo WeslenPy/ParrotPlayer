@@ -10,6 +10,8 @@ export interface Track {
   title: string;
   artist: string;
   album?: string | null;
+  /** Genre and tags in the words of the source, separated by commas. */
+  genre?: string | null;
   /** Seconds. Zero for live radio. */
   duration: number;
   /** Remote cover. */
@@ -36,5 +38,5 @@ export interface Playlist {
 }
 
 export type View =
-  | { name: "discover" | "radio" | "library" | "downloads" | "favorites" | "playlists" | "settings" }
+  | { name: "discover" | "radio" | "library" | "downloads" | "favorites" | "playlists" | "settings" | "pet" }
   | { name: "playlist"; id: string };

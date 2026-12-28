@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { Message } from "@/components/message";
 import { PlayActions } from "@/components/play-actions";
 import { RemoteContent } from "@/components/remote-content";
+import { PetButton } from "@/components/pet/pet-button";
 import { SettingsButton } from "@/components/settings-button";
 import { TrackList } from "@/components/track-list";
 import { Chips, SearchInput, ViewHeader } from "@/components/view-header";
@@ -79,12 +80,18 @@ function Audius() {
         subtitle="Artistas independentes no Audius"
         search={
           compact && (
-            <SearchInput value={search} onChange={setSearch} placeholder="Buscar no Audius" />
+            <SearchInput
+              history
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar no Audius"
+            />
           )
         }
         actions={
           <>
             <PlayActions tracks={data ?? []} />
+            {compact && <PetButton />}
             {compact && <SettingsButton />}
           </>
         }
@@ -117,12 +124,18 @@ function Site({ provider }: { provider: ResolvedSource }) {
         subtitle={query ? label : "Busque por música ou artista"}
         search={
           compact && (
-            <SearchInput value={search} onChange={setSearch} placeholder={`Buscar no ${label}`} />
+            <SearchInput
+              history
+              value={search}
+              onChange={setSearch}
+              placeholder={`Buscar no ${label}`}
+            />
           )
         }
         actions={
           <>
             <PlayActions tracks={data ?? []} />
+            {compact && <PetButton />}
             {compact && <SettingsButton />}
           </>
         }

@@ -49,6 +49,8 @@ pub struct RemoteTrack {
     title: String,
     artist: String,
     album: Option<String>,
+    /// Only SoundCloud tells it in a search.
+    genre: Option<String>,
     duration: f64,
     artwork: Option<String>,
     permalink: Option<String>,
@@ -58,6 +60,8 @@ pub struct RemoteTrack {
 pub struct Stream {
     url: String,
     hls: bool,
+    /// Those of the page, separated by commas; they often name the genre.
+    tags: String,
     #[serde(skip)]
     expires: u64,
 }
@@ -202,6 +206,7 @@ fn youtube_track(entry: &Value) -> Option<RemoteTrack> {
             .or_else(|| text(&entry["uploader"]))
             .unwrap_or_default(),
         album: None,
+        genre: None,
         // Live broadcasts have no duration and no plain audio file.
         duration: entry["duration"].as_f64()?,
         artwork: Some(format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg")),
@@ -228,6 +233,7 @@ fn soundcloud_track(entry: &Value) -> Option<RemoteTrack> {
         title: text(&entry["title"])?,
         artist: text(&entry["user"]["username"]).unwrap_or_default(),
         album: None,
+        genre: text(&entry["genre"]),
         duration: entry["duration"].as_f64()? / 1000.0,
         artwork: artwork.map(|url| url.replace("-large.", "-t500x500.")),
         permalink: text(&entry["permalink_url"]),
@@ -289,6 +295,7 @@ fn music_track(row: &Value) -> Option<RemoteTrack> {
         title,
         artist: parts.first()?.clone(),
         album,
+        genre: None,
         duration: parts.iter().rev().find_map(|p| clock(p)).unwrap_or(0.0),
         artwork,
         permalink: None,
@@ -324,6 +331,13 @@ fn locate(id: &str) -> Option<(String, &'static str)> {
         )),
         _ => None,
     }
+}
+
+fn join_tags(tags: &Value) -> String {
+    let tags = tags.as_array().into_iter().flatten();
+    tags.filter_map(Value::as_str)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Signed links carry their expiry: `expire` on YouTube, `expires` on SoundCloud.
@@ -396,6 +410,7 @@ pub async fn resolve_stream(
         hls: info["protocol"]
             .as_str()
             .is_some_and(|p| p.starts_with("m3u8")),
+        tags: join_tags(&info["tags"]),
         expires: expiry(&url),
         url,
     };
@@ -465,6 +480,7 @@ mod tests {
                 title: "Oceano".into(),
                 artist: "Djavan e Outro".into(),
                 album: Some("Djavan 1989".into()),
+                genre: None,
                 duration: 297.0,
                 artwork: Some("https://yt3.example/abc=w544-h544-l90-rj".into()),
                 permalink: None,
@@ -487,14 +503,21 @@ mod tests {
         assert_eq!(soundcloud_key("<html>"), None);
 
         let mut entry = json!({
-            "id": 7, "title": "t", "duration": 1500, "policy": "ALLOW",
+            "id": 7, "title": "t", "genre": "Trap", "duration": 1500, "policy": "ALLOW",
             "user": { "username": "u" }, "artwork_url": "https://a.example/x-large.jpg",
         });
         let track = soundcloud_track(&entry).unwrap();
         assert_eq!((track.id.as_str(), track.duration), ("soundcloud:7", 1.5));
+        assert_eq!(track.genre.as_deref(), Some("Trap"));
         assert_eq!(track.artwork.unwrap(), "https://a.example/x-t500x500.jpg");
         entry["policy"] = "SNIP".into();
         assert!(soundcloud_track(&entry).is_none());
+    }
+
+    #[test]
+    fn joins_tags() {
+        assert_eq!(join_tags(&json!(["funk", "mc"])), "funk, mc");
+        assert_eq!(join_tags(&Value::Null), "");
     }
 
     #[test]
