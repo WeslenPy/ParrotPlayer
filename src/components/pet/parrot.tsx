@@ -18,6 +18,12 @@ const HEART =
   "M440 190c-50-34-74-62-66-94 8-30 48-34 66-4 18-30 58-26 66 4 8 32-16 60-66 94z";
 const STAR = "M0-30l8 21 22 1-17 14 6 22-19-12-19 12 6-22-17-14 22-1z";
 
+/** As angry as the rest of it; see pet.css. */
+const reddened = (color: string) => `color-mix(in oklab, #e5383b var(--pet-rage), ${color})`;
+
+/** What it says when it is pulled by the tail, one after the other. */
+const SWEARING = ["#@$%&!", "%&*#!!", "$@!#*&"];
+
 /** Held at the tip of the far wing. */
 function HeldProps() {
   return (
@@ -112,6 +118,28 @@ function Symbols() {
           <path d="M392-96h150c26 0 44 18 44 44v84c0 26-18 44-44 44h-68l-50 42 6-42h-38c-26 0-44-18-44-44v-84c0-26 18-44 44-44z" fill="#fff" stroke="#93a7af" strokeWidth="7" strokeLinejoin="round" />
           <g transform="translate(467 -8)">
             <FoodDrawing food="apple" />
+          </g>
+        </g>
+      </g>
+      <g className="pet-prop pet-prop-swear">
+        <g className="pet-swear">
+          <path
+            d="M188-162h284c24 0 40 16 40 40v74c0 24-16 40-40 40h-36l10 58-70-58H188c-24 0-40-16-40-40v-74c0-24 16-40 40-40z"
+            fill="#fff"
+            stroke="#e5383b"
+            strokeWidth="12"
+            strokeLinejoin="round"
+          />
+          <g className="pet-swear-words" fontFamily="inherit" fontSize="78" fontWeight="900" textAnchor="middle">
+            {SWEARING.map((word, n) => (
+              <text key={word} x="330" y="-57" textLength="304" lengthAdjust="spacingAndGlyphs" className={`pet-swear-${n}`}>
+                {[...word].map((symbol, i) => (
+                  <tspan key={i} fill={i % 2 ? "#e5383b" : "#1b1d2a"}>
+                    {symbol}
+                  </tspan>
+                ))}
+              </text>
+            ))}
           </g>
         </g>
       </g>
@@ -327,6 +355,7 @@ export function Parrot(props: { look: Look; outfit?: Outfit; crop?: string; bell
       viewBox={crop}
       style={{ ...colors, ...(look.beat && { "--pet-beat": `${look.beat}ms` }) } as CSSProperties}
       data-outline={"--pet-outline" in colors || undefined}
+      data-feathers={outfit.feathers}
       data-body={look.body}
       data-head={look.head}
       data-wings={look.wings}
@@ -338,12 +367,12 @@ export function Parrot(props: { look: Look; outfit?: Outfit; crop?: string; bell
     >
       {outfit.feathers === "rainbow" && (
         <linearGradient id="pet-rainbow" gradientUnits="userSpaceOnUse" x1="180" y1="110" x2="240" y2="590">
-          <stop offset="0" stopColor="#ff4d6d" />
-          <stop offset=".22" stopColor="#ff9f45" />
-          <stop offset=".42" stopColor="#ffd84d" />
-          <stop offset=".62" stopColor="#3ccf7e" />
-          <stop offset=".82" stopColor="#2fa8ff" />
-          <stop offset="1" stopColor="#8a4dff" />
+          <stop offset="0" style={{ stopColor: reddened("#ff4d6d") }} />
+          <stop offset=".22" style={{ stopColor: reddened("#ff9f45") }} />
+          <stop offset=".42" style={{ stopColor: reddened("#ffd84d") }} />
+          <stop offset=".62" style={{ stopColor: reddened("#3ccf7e") }} />
+          <stop offset=".82" style={{ stopColor: reddened("#2fa8ff") }} />
+          <stop offset="1" style={{ stopColor: reddened("#8a4dff") }} />
         </linearGradient>
       )}
       <g className="pet-bird">
@@ -353,9 +382,13 @@ export function Parrot(props: { look: Look; outfit?: Outfit; crop?: string; bell
         </g>
         <g className="pet-body">
           <g className="pet-side-tail">
-            <g className="pet-tail">
-              <path d="M128 470L44 598c-8 24 18 34 36 18l106-76z" className="pet-tail-dark" />
-              <path d="M138 480L86 612c-4 24 22 30 38 12l72-88z" className="pet-tail-light" />
+            <g className="pet-pull">
+              <g className="pet-tail">
+                {/* Easier to grab than the feathers; only in its own screen. */}
+                <path d="M130 500L62 612" className="pet-tail-grip" fill="none" stroke="transparent" strokeWidth="90" strokeLinecap="round" />
+                <path d="M128 470L44 598c-8 24 18 34 36 18l106-76z" className="pet-tail-dark" />
+                <path d="M138 480L86 612c-4 24 22 30 38 12l72-88z" className="pet-tail-light" />
+              </g>
             </g>
           </g>
           <g className="pet-side-far">

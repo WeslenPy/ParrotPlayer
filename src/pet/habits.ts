@@ -142,6 +142,8 @@ const table = {
   sulk: { ms: 1500, priority: TOUCH, body: "sit", head: "up", eyes: "angry" },
   // Let go after being shaken
   dizzy: { ms: 2200, priority: TOUCH, body: "wobble", eyes: "dizzy", beak: "open", props: "stars" },
+  // Somebody pulled a feather out of its tail; the balloon is not fit for children
+  plucked: { ms: 4200, priority: TOUCH, body: "bounce", head: "shake", wings: "flap", eyes: "angry", beak: "open", props: "steam rage swear", beat: 300 },
   furious: { ms: 3000, priority: TOUCH, body: "jump", head: "shake", wings: "flap", eyes: "angry", beak: "open", props: "steam rage", beat: 380 },
   comfort: { ms: 2200, priority: TOUCH, body: "sit", head: "down", eyes: "closed", props: "heart" },
 
@@ -410,6 +412,7 @@ export const JOY: Partial<Record<Reaction, number>> = {
   admire: 5,
   greet: 3,
   angry: -15,
+  plucked: -20,
   dizzy: -5,
   sulk: -2,
   startled: -2,
@@ -438,7 +441,7 @@ export const isResting = (mood: Mood) => mood === "idle" || mood === "hungry" ||
 export const mayAskForMusic = (mood: Mood) => isResting(mood) || mood === "sick";
 
 /** All that it has the strength for when it is sick. */
-const WHEN_SICK: readonly Reaction[] = ["phones-off", "pat", "refuse", "healed", "peck-play", "dizzy", "furious", "death"];
+const WHEN_SICK: readonly Reaction[] = ["phones-off", "pat", "refuse", "healed", "peck-play", "dizzy", "furious", "plucked", "death"];
 export const isMeal = (reaction: Reaction | null) => reaction?.startsWith("eat-") ?? false;
 
 /** The rest goes unnoticed while it is in bed. */

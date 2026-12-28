@@ -23,8 +23,9 @@ import {
   wantsToMove,
   wantsToPeck,
 } from "@/stores/pet";
-import { burden, useBelly, useOutfit } from "@/stores/pet-care";
+import { burden, useBelly, useOutfit, useCare } from "@/stores/pet-care";
 import { Parrot } from "./parrot";
+import { canTumble, usePhoneMotion } from "./phone-motion";
 
 /** Pixels the pointer moves before a click becomes a drag. */
 const DRAG_START = 6;
@@ -56,6 +57,9 @@ const PECKED: Keyframe[] = [
   ]),
   { transform: "none", offset: 1 },
 ];
+
+/** Sliding down a slope: pixels per second. */
+const SLIDE_SPEED = 320;
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -279,6 +283,28 @@ function createMotion(layer: HTMLElement, element: HTMLElement) {
       settle(spot);
       go(resolve(spot));
     },
+    /** Slides to the end of its perch. */
+    slide(side: 1 | -1) {
+      if (flight || errand || reducedMotion.matches) return;
+      const spot = { ...usePet.getState().spot, at: side > 0 ? 1 : 0 };
+      if (!perches().some((perch) => perch.id === spot.perch)) return;
+      const from = point;
+      const to = resolve(spot);
+      const distance = Math.abs(to.x - from.x);
+      if (distance < 8) return;
+      settle(spot);
+      target = to;
+      react({ kind: "balance" });
+      flight = element.animate([{ transform: transform(from) }, { transform: transform(to) }], {
+        duration: 300 + (distance / SLIDE_SPEED) * 1000,
+        easing: "cubic-bezier(0.5, 0, 0.8, 0.6)",
+      });
+      flight.onfinish = () => {
+        flight = null;
+        place(to);
+      };
+      element.style.transform = transform(to);
+    },
     /** Appears in place, or flies in from the splash screen the first time. */
     enter() {
       const to = resolve(usePet.getState().spot);
@@ -359,6 +385,13 @@ function useScrollTilt(element: { current: HTMLElement | null }) {
   }, [element]);
 }
 
+/** How red it is: at once when it rages, then less and less until it forgives. */
+export function useTemper(): "raging" | "angry" | undefined {
+  const raging = usePet((s) => s.look.props?.split(" ").includes("rage"));
+  const angry = useCare((s) => s.angry);
+  return raging ? "raging" : angry ? "angry" : undefined;
+}
+
 /** Turns the eyes to the mouse when it is around. */
 export function useGaze(element: { current: HTMLElement | null }) {
   useEffect(() => {
@@ -405,8 +438,41 @@ export function Pet() {
   const held = usePet((s) => s.mood === "held");
   const outfit = useOutfit();
   const belly = useBelly();
+  const temper = useTemper();
   useGaze(element);
   useScrollTilt(element);
+  const tumbling = useRef(false);
+  usePhoneMotion(element, () => ({
+    begin() {
+      if (press.current?.dragging || !canTumble()) return null;
+      clearTimeout(longPress.current);
+      press.current = null;
+      tumbling.current = true;
+      motion.current!.endErrand();
+      motion.current!.halt();
+      setTravel(null);
+      return motion.current!.position();
+    },
+    bounds() {
+      const { offsetWidth: width, offsetHeight: height } = element.current!;
+      const { clientWidth, clientHeight } = layer.current!;
+      return { left: width * 0.4, right: clientWidth - width * 0.4, top: height, bottom: clientHeight };
+    },
+    move: (to) => motion.current!.place(to),
+    end() {
+      tumbling.current = false;
+      // Gone together with the screen, there is nowhere to land.
+      if (!element.current) return;
+      motion.current!.drop();
+      vent();
+    },
+    slide: (side) => motion.current!.slide(side),
+    turned() {
+      if (press.current?.dragging) return;
+      motion.current!.follow();
+      vent();
+    },
+  }));
 
   useEffect(() => {
     const current = createMotion(layer.current!, element.current!);
@@ -414,7 +480,7 @@ export function Pet() {
     current.enter();
     // Perches move for many reasons: window, panels, player, sheets sliding in.
     const timer = setInterval(() => {
-      if (document.hidden || press.current?.dragging) return;
+      if (document.hidden || press.current?.dragging || tumbling.current) return;
       if (current.away()) return current.runErrand();
       if (!current.busy() && wantsToPeck()) return current.askForMusic();
       const wish = current.busy() ? null : wantsToMove();
@@ -422,7 +488,7 @@ export function Pet() {
       else current.follow();
     }, 400);
     const onScroll = () => {
-      if (!press.current?.dragging) current.ride();
+      if (!press.current?.dragging && !tumbling.current) current.ride();
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
@@ -436,7 +502,7 @@ export function Pet() {
   }, []);
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
-    if (event.button !== 0 || press.current) return;
+    if (event.button !== 0 || press.current || tumbling.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
       x: event.clientX,
@@ -489,6 +555,7 @@ export function Pet() {
         ref={element}
         className="pet"
         data-held={held || undefined}
+        data-temper={temper}
         style={{ "--pet-ms": `${reaction ? ms : 1000}ms` } as CSSProperties}
         // Keeps the focus where it is, such as in the search field.
         onMouseDown={(event) => event.preventDefault()}

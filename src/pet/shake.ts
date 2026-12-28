@@ -12,12 +12,14 @@ export type Shaken = "calm" | "dizzy" | "furious";
 interface Axis {
   /** Furthest point of the current stroke. */
   peak: number;
+  /** The other end, until it is known which way the first stroke goes. */
+  start: number;
   direction: 1 | -1 | 0;
 }
 
 /** Follows the pointer of one hold. It never gets better before being let go. */
 export function trackShaking(x: number, y: number) {
-  const axes: Axis[] = [x, y].map((peak) => ({ peak, direction: 0 }));
+  const axes: Axis[] = [x, y].map((peak) => ({ peak, start: peak, direction: 0 }));
   let turns = 0;
   let lastTurn = 0;
   let state: Shaken = "calm";
@@ -25,14 +27,19 @@ export function trackShaking(x: number, y: number) {
   return (x: number, y: number, now: number): Shaken => {
     [x, y].forEach((value, i) => {
       const axis = axes[i];
+      if (!axis.direction) {
+        axis.start = Math.min(axis.start, value);
+        axis.peak = Math.max(axis.peak, value);
+        if (axis.peak - axis.start < STROKE) return;
+        axis.direction = value === axis.peak ? 1 : -1;
+        axis.peak = value;
+        return;
+      }
       const moved = value - axis.peak;
       if (moved * axis.direction > 0) axis.peak = value;
       else if (Math.abs(moved) >= STROKE) {
-        // The first stroke of each axis is not a turn.
-        if (axis.direction) {
-          turns = now - lastTurn <= PAUSE ? turns + 1 : 1;
-          lastTurn = now;
-        }
+        turns = now - lastTurn <= PAUSE ? turns + 1 : 1;
+        lastTurn = now;
         axis.direction = moved > 0 ? 1 : -1;
         axis.peak = value;
       }

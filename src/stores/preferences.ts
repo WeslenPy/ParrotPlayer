@@ -17,6 +17,8 @@ interface Preferences {
   pet: boolean;
   /** Lets it change places by itself. */
   petWanders: boolean;
+  /** Lets the sensors of the phone move it. */
+  petMotion: boolean;
   /** Shows what is in each food, in the screen of the parrot. */
   petFacts: boolean;
 }
@@ -31,6 +33,7 @@ export const usePreferences = create<Preferences>()(
       rescanOnStart: true,
       pet: true,
       petWanders: true,
+      petMotion: true,
       petFacts: true,
     }),
     { name: "parrotplayer.preferences" },

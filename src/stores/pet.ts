@@ -23,8 +23,6 @@ const SEARCH_LINGER = 2000;
 const CLICK_SERIES = 600;
 const TICKLE_CLICKS = 3;
 const ANGRY_CLICKS = 6;
-/** A click this soon after waking up is what woke it. */
-const JUST_WOKE = 2500;
 /** Pixels per second. */
 const FAST_SCROLL = 6000;
 /** The headphones go back to the pocket after this long without music. */
@@ -104,7 +102,6 @@ let lastSeek = 0;
 let stallTimer: ReturnType<typeof setTimeout> | undefined;
 let lastInput = Date.now();
 let lastScroll = 0;
-let wokeAt = 0;
 let last: Past | null = null;
 let lastIdle: Reaction | null = null;
 let nextIdle = 0;
@@ -323,9 +320,17 @@ export function putToBed(): boolean {
 export function getUp() {
   lastInput = Date.now();
   // Still yawning it has no mask to take off.
-  const dozing = usePet.getState().reaction?.startsWith("goodnight");
+  const { reaction } = usePet.getState();
+  const dozing = reaction === "doze" || reaction?.startsWith("goodnight");
   setAsleep(false);
   react({ kind: dozing ? "startled" : "wake-up" });
+}
+
+/** Whether it sleeps, put to bed or dozed off by itself. */
+export function useSleeping(): boolean {
+  const inBed = useCare((s) => s.asleep);
+  const dozed = usePet((s) => s.mood === "asleep");
+  return inBed || dozed;
 }
 
 /** Opens its own screen. */
@@ -336,6 +341,9 @@ export function visit() {
 /** Click or tap on the parrot. */
 export function pet() {
   if (useCare.getState().asleep) return getUp();
+  // The same touch has just woken it: it gets to finish waking up.
+  const { reaction } = usePet.getState();
+  if (reaction === "wake" || reaction === "wake-up" || reaction === "startled") return;
   const now = Date.now();
   clicks = now - lastClick < CLICK_SERIES ? clicks + 1 : 1;
   lastClick = now;
@@ -344,9 +352,6 @@ export function pet() {
     // Insisting only makes it last.
     enrage();
     if (usePet.getState().reaction !== "angry") react({ kind: "sulk" });
-  } else if (now - wokeAt < JUST_WOKE) {
-    wokeAt = 0;
-    react({ kind: "startled" });
   } else if (clicks >= ANGRY_CLICKS) {
     clicks = 0;
     fleeing = true;
@@ -354,6 +359,17 @@ export function pet() {
     react({ kind: "angry" });
   } else if (clicks >= TICKLE_CLICKS) react({ kind: "tickle" });
   else react({ kind: spiritOf(useCare.getState().joy) === "sad" ? "comfort" : "pat" });
+}
+
+/** Lost a feather of its tail to the user. Returns whether it noticed. */
+export function pluck(): boolean {
+  // Nobody sleeps through this either.
+  if (useCare.getState().asleep) setAsleep(false);
+  if (!react({ kind: "plucked" })) return false;
+  clicks = 0;
+  raging = true;
+  enrage(SHAKEN_GRUDGE);
+  return true;
 }
 
 export function hold(value: boolean) {
@@ -378,6 +394,11 @@ export function shake(state: Shaken) {
     cheer(SHAKEN_JOY);
   }
   refresh();
+}
+
+/** The place where it stands moved with it: it finds its balance once it is still. */
+export function rock() {
+  aftermath ??= "balance";
 }
 
 /** Lets out what it thinks of having been shaken. Returns whether it did. */
@@ -490,12 +511,13 @@ export function startPet() {
   const abort = new AbortController();
   const options = { signal: abort.signal, passive: true, capture: true };
 
-  function onInput() {
+  function onInput({ target }: Event) {
     const { mood } = usePet.getState();
+    // The button wakes it on click. Awake any sooner, that click would put it to bed.
+    if (mood === "asleep" && target instanceof Element && target.closest("[data-pet-bed]")) return;
     lastInput = Date.now();
     if (useCare.getState().asleep) return;
     if (mood === "asleep") {
-      wokeAt = lastInput;
       const dozing = usePet.getState().reaction === "doze";
       refresh();
       react({ kind: dozing ? "startled" : "wake" });

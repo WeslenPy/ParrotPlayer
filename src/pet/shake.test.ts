@@ -33,3 +33,10 @@ it("stays dizzy after a pause, until it is let go", () => {
   for (let i = 1; i <= 6; i++) track(i % 2 ? 80 : 0, 0, i * 100);
   expect(track(0, 0, 9000)).toBe("dizzy");
 });
+
+it("notices swings around the point where it began", () => {
+  const track = trackShaking(0, 0);
+  let state = "calm";
+  for (let ms = 0; ms < 2000; ms += 16) state = track(22 * Math.sin(ms / 45), 0, ms);
+  expect(state).toBe("furious");
+});

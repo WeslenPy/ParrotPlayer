@@ -136,6 +136,14 @@ describe("weight", () => {
     expect(perform("death", false, true)).toEqual(REACTIONS.death);
   });
 
+  it("swears when it loses a feather, even sick, but not while eating", () => {
+    expect(REACTIONS.plucked.props).toContain("swear");
+    expect(perform("plucked", true, true).props).toContain("swear");
+    expect(accepts("plucked", 0, "sick", null, null)).toBe(true);
+    expect(accepts("plucked", 0, "idle", "angry", null)).toBe(true);
+    expect(accepts("plucked", 0, "idle", "eat-apple", null)).toBe(false);
+  });
+
   it("is red in the air too when furious", () => {
     expect(enraged({ body: "fly", wings: "flap" })).toEqual({ body: "fly", wings: "flap", props: "steam rage" });
     expect(enraged(REACTIONS.furious).props).toBe("steam rage");

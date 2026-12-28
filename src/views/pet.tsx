@@ -5,7 +5,8 @@ import { Apple, Check, ChevronDown, Crown, Feather, HandHeart, Headphones, Heart
 import type { LucideIcon } from "lucide-react";
 import { FoodIcon } from "@/components/pet/foods";
 import { Parrot } from "@/components/pet/parrot";
-import { useGaze } from "@/components/pet/pet";
+import { useGaze, useTemper } from "@/components/pet/pet";
+import { canTumble, usePhoneMotion } from "@/components/pet/phone-motion";
 import { Scene } from "@/components/pet/scene";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,9 +15,11 @@ import { BUILD_FROM, FOODS, WEARY_FROM, appetiteOf, buildOf, conditionOf, excess
 import type { Appetite, Build, Food, Nutrition, Richness, Spirit } from "@/pet/care";
 import { isMeal } from "@/pet/habits";
 import type { Look } from "@/pet/habits";
-import { PLAIN, WARDROBE, itemOf, owns } from "@/pet/wardrobe";
+import { pull } from "@/pet/pull";
+import type { Position } from "@/pet/pull";
+import { PLAIN, WARDROBE, colorsOf, itemOf, owns } from "@/pet/wardrobe";
 import type { Item, Slot } from "@/pet/wardrobe";
-import { face, getUp, pet, putToBed, react, serve, setCenterSide, usePet } from "@/stores/pet";
+import { face, getUp, moved, pet, pluck, putToBed, react, serve, setCenterSide, usePet, useSleeping, vent } from "@/stores/pet";
 import { MAX_NAME, purchase, putOn, rename, tryOn, useBelly, useCare, useCondition, useOutfit } from "@/stores/pet-care";
 import { usePreferences } from "@/stores/preferences";
 
@@ -51,6 +54,7 @@ const SPECIAL = 150;
 const DRAG_START = 8;
 const NOTICE_MS = 2800;
 const GAIN_MS = 1300;
+const FEATHER_MS = 2200;
 
 const APPETITES: Record<Appetite, { label: string; bar: string; icon: LucideIcon }> = {
   full: { label: "Cheio", bar: "bg-sky-400", icon: Apple },
@@ -144,9 +148,25 @@ function Name() {
   );
 }
 
+/** Falls from where it was pulled out. */
+function Plucked({ at }: { at: Position }) {
+  const outfit = useOutfit();
+  return createPortal(
+    <svg aria-hidden viewBox="0 0 26 64" className="pet-feather" style={{ ...colorsOf(outfit), left: at.x, top: at.y } as CSSProperties}>
+      <path d="M13 2c14 14 14 38 1 52-14-14-15-38-1-52z" className="pet-tail-light" />
+      <path d="M13 2c-14 14-13 38 1 52z" className="pet-tail-dark" />
+      <path d="M13 12l1 50" stroke="#fff" strokeOpacity=".7" strokeWidth="2" strokeLinecap="round" />
+    </svg>,
+    document.body,
+  );
+}
+
 /** The same parrot that lives in the app, larger and in one place. */
-function Bird() {
+function Bird({ onPluck }: { onPluck: () => void }) {
   const element = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ x: number; y: number; from: Position; pulling: boolean } | null>(null);
+  const pulled = useRef(false);
+  const [feather, setFeather] = useState<(Position & { key: number }) | null>(null);
   const look = usePet((s) => s.look);
   const sequence = usePet((s) => s.sequence);
   const facing = usePet((s) => s.facing);
@@ -154,20 +174,110 @@ function Bird() {
   const ms = usePet((s) => s.ms);
   const outfit = useOutfit();
   const belly = useBelly();
+  const temper = useTemper();
   useGaze(element);
+  usePhoneMotion(element, () => ({
+    // Measured from the branch, where it returns to.
+    begin() {
+      if (!canTumble()) return null;
+      element.current!.getAnimations().forEach((animation) => animation.cancel());
+      return { x: 0, y: 0 };
+    },
+    bounds() {
+      const box = element.current!.parentElement!.getBoundingClientRect();
+      const scene = element.current!.closest("[data-pet-scene]")!.getBoundingClientRect();
+      const slack = box.width * 0.1;
+      return { left: scene.left - box.left - slack, right: scene.right - box.right + slack, top: scene.top - box.top, bottom: 0 };
+    },
+    move: ({ x, y }) => element.current!.style.setProperty("transform", `translate(${x}px, ${y}px)`),
+    end() {
+      const node = element.current;
+      if (!node) return;
+      const from = node.style.transform;
+      node.style.removeProperty("transform");
+      node.animate([{ transform: from || "none" }, { transform: "none" }], { duration: 450, easing: "ease-in-out" });
+      // There is nowhere to run to in here.
+      moved();
+      vent();
+    },
+    turned: vent,
+  }));
   useEffect(() => {
     setCenterSide(() => 1);
     face(1);
   }, []);
+  useEffect(() => {
+    if (!feather) return;
+    const timer = setTimeout(() => setFeather(null), FEATHER_MS);
+    return () => clearTimeout(timer);
+  }, [feather]);
+
+  /** From the screen to the drawing, which may be mirrored. */
+  function inDrawing(event: PointerEvent): Position {
+    const drawing = element.current!.querySelector<SVGSVGElement>(".pet-parrot")!;
+    return new DOMPoint(event.clientX, event.clientY).matrixTransform(drawing.getScreenCTM()!.inverse());
+  }
+
+  function letGo() {
+    const node = element.current!;
+    const from = node.style.getPropertyValue("--pet-pull");
+    grab.current = null;
+    node.style.removeProperty("--pet-pull");
+    node.removeAttribute("data-pulling");
+    return from;
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    pulled.current = false;
+    if (event.button !== 0 || grab.current || element.current!.closest("[data-tumbling]")) return;
+    if (!(event.target as Element).closest(".pet-tail")) return;
+    grab.current = { x: event.clientX, y: event.clientY, from: inDrawing(event), pulling: false };
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const start = grab.current;
+    if (!start) return;
+    const node = element.current!;
+    if (!start.pulling) {
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_START) return;
+      start.pulling = pulled.current = true;
+      // On the stage, because the drawing is replaced with every look.
+      node.setPointerCapture(event.pointerId);
+      node.setAttribute("data-pulling", "");
+    }
+    const { transform, plucked } = pull(start.from, inDrawing(event));
+    node.style.setProperty("--pet-pull", transform);
+    if (!plucked) return;
+    letGo();
+    // With its beak full it does not even notice.
+    if (!pluck()) return;
+    setFeather({ x: event.clientX, y: event.clientY, key: Date.now() });
+    onPluck();
+  }
+
+  function onPointerEnd() {
+    if (!grab.current) return;
+    const from = letGo();
+    if (!from) return;
+    element.current!
+      .querySelector(".pet-pull")
+      ?.animate([{ transform: from }, { transform: "none" }], { duration: 350, easing: "cubic-bezier(.3, 2.2, .5, 1)" });
+  }
 
   return (
     <div
       ref={element}
       aria-hidden
       className="pet-stage size-full cursor-pointer"
+      data-temper={temper}
       style={{ "--pet-ms": `${reaction ? ms : 1000}ms` } as CSSProperties}
       onMouseDown={(event) => event.preventDefault()}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
       onClick={(event) => {
+        if (pulled.current) return;
         // The air around it does not count.
         if ((event.target as Element).closest(".pet-body, .pet-feet")) pet();
       }}
@@ -175,6 +285,7 @@ function Bird() {
       <div className="pet-flip" data-facing={facing}>
         <Parrot key={sequence} look={look} outfit={outfit} belly={belly} />
       </div>
+      {feather && <Plucked key={feather.key} at={feather} />}
     </div>
   );
 }
@@ -289,12 +400,13 @@ function Purse({ onAsk }: { onAsk: () => void }) {
 
 /** Turns the lights off, or back on. */
 function BedButton({ onRefused }: { onRefused: (text: string) => void }) {
-  const asleep = useCare((s) => s.asleep);
+  const asleep = useSleeping();
   const busy = usePet((s) => isMeal(s.reaction));
   const Icon = asleep ? Sun : Moon;
   return (
     <button
       type="button"
+      data-pet-bed
       title={asleep ? "Acordar" : "Dormir"}
       aria-disabled={busy}
       onClick={() => {
@@ -316,7 +428,7 @@ function Hint({ notice, dragging }: { notice: string; dragging: boolean }) {
   const poor = useCare(isBroke);
   const full = useCare((s) => appetiteOf(s.satiety) === "full");
   const fat = useCare((s) => buildOf(s.weight) !== "slim");
-  const asleep = useCare((s) => s.asleep);
+  const asleep = useSleeping();
   const exhausted = useCare((s) => s.exhausted);
   const angry = useCare((s) => s.angry);
   const sad = useCare((s) => spiritOf(s.joy) === "sad");
@@ -710,7 +822,7 @@ export function PetView() {
   const ready = usePet((s) => s.ready);
   const condition = useCondition();
   const trying = useCare((s) => s.trial !== null);
-  const asleep = useCare((s) => s.asleep);
+  const asleep = useSleeping();
 
   // Leaving undoes what was only being tried on.
   useEffect(() => () => tryOn(null), []);
@@ -726,6 +838,7 @@ export function PetView() {
   }, [gain]);
 
   const onDrag = useCallback((food: Food | null) => setDragging(food !== null), []);
+  const onPluck = useCallback(() => setNotice(`Ai! ${useCare.getState().name} odeia que puxem o rabo`), []);
   const onServe = useCallback((food: Food) => {
     if (useCare.getState().asleep) return;
     const before = useCare.getState();
@@ -755,7 +868,7 @@ export function PetView() {
       <Scene
         sick={condition === "sick"}
         night={asleep}
-        bird={ready && <Bird />}
+        bird={ready && <Bird onPluck={onPluck} />}
         className="h-[56%] shrink-0 compact:h-[54%] rail:h-full rail:w-[42%]"
       >
         {dragging && <div aria-hidden className="pointer-events-none absolute inset-1 bottom-5 rounded-2xl border-4 border-dashed border-emerald-400 rail:right-5 rail:bottom-1" />}

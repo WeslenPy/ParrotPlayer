@@ -5,6 +5,12 @@
  * Lengths and origins are in units of the SVG view box. Names start with "pet-"
  * because the splash screen uses "parrot-".
  */
+@property --pet-rage {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 .pet-layer {
   position: fixed;
   inset: 0;
@@ -65,6 +71,15 @@
   overflow: visible;
 }
 
+/* Upright on a phone that is not; see phone-motion.ts. */
+.pet-flip {
+  rotate: var(--pet-lean, 0deg);
+  transform-origin: 50% 98%;
+}
+[data-tumbling] .pet-flip {
+  transform-origin: 50% 55%;
+}
+
 .pet-flip[data-facing="-1"] {
   transform: scaleX(-1);
 }
@@ -85,13 +100,17 @@
 
 /* Colors of what it wears; see src/pet/wardrobe.ts. */
 .pet-plumage {
+  fill: color-mix(in oklab, #e5383b var(--pet-rage), var(--pet-body));
+}
+/* A gradient can not be mixed; its colors are, in parrot.tsx. */
+[data-feathers="rainbow"] .pet-plumage {
   fill: var(--pet-body);
 }
 .pet-coverts {
-  fill: var(--pet-wing);
+  fill: color-mix(in oklab, #b3202a var(--pet-rage), var(--pet-wing));
 }
 .pet-wing-far {
-  fill: var(--pet-wing-far);
+  fill: color-mix(in oklab, #9c1a24 var(--pet-rage), var(--pet-wing-far));
 }
 .pet-tips {
   fill: var(--pet-tips);
@@ -106,13 +125,13 @@
   fill: var(--pet-tail-light);
 }
 .pet-belly {
-  fill: var(--pet-belly);
+  fill: color-mix(in oklab, #ff9b8f var(--pet-rage), var(--pet-belly));
 }
 .pet-lid-half {
-  fill: var(--pet-lid);
+  fill: color-mix(in oklab, #b3202a var(--pet-rage), var(--pet-lid));
 }
 .pet-lid-angry {
-  stroke: var(--pet-brow);
+  stroke: color-mix(in oklab, #5c0c14 var(--pet-rage), var(--pet-brow));
 }
 .pet-band {
   stroke: var(--pet-band);
@@ -151,14 +170,22 @@
 .pet-parrot[data-outline] .pet-bird {
   filter: drop-shadow(0 0 2.5px var(--pet-outline)) drop-shadow(0 0 1px var(--pet-outline));
 }
-/* Red with rage, whatever its feathers. On the bird, because the svg has them inline. */
-[data-props~="rage"] .pet-bird {
-  --pet-body: #e5383b;
-  --pet-wing: #b3202a;
-  --pet-wing-far: #9c1a24;
-  --pet-belly: #ff9b8f;
-  --pet-lid: #b3202a;
-  --pet-brow: #5c0c14;
+/*
+ * Red with rage at once, whatever its feathers, and back to normal little by little.
+ * Around the drawing, which is replaced with every look and would lose the transition.
+ */
+:is(.pet, .pet-stage) {
+  /* Forgiven. Food makes peace at once, but it still takes a while to cool down. */
+  transition: --pet-rage 12s linear;
+}
+:is(.pet, .pet-stage)[data-temper="angry"] {
+  /* Not zero, or being forgiven would not be a change. About as long as its grudge. */
+  --pet-rage: 1%;
+  transition: --pet-rage 20s linear;
+}
+:is(.pet, .pet-stage)[data-temper="raging"] {
+  --pet-rage: 100%;
+  transition: --pet-rage 200ms ease-out;
 }
 .pet-parrot[data-props~="ill"] .pet-body {
   filter: sepia(0.5) hue-rotate(6deg) saturate(0.8);
@@ -200,6 +227,7 @@
 [data-props~="alarm"] .pet-prop-alarm,
 [data-props~="flame"] .pet-prop-flame,
 [data-props~="balloon"] .pet-prop-balloon,
+[data-props~="swear"] .pet-prop-swear,
 [data-props~="crumbs"] .pet-prop-crumbs {
   display: block;
 }
@@ -210,6 +238,49 @@
 }
 .dark .pet-jaw {
   fill: #6a6f91;
+}
+
+/* The tail follows the hand that pulls it; see src/pet/pull.ts. */
+.pet-pull {
+  transform: var(--pet-pull, none);
+  transform-origin: 160px 500px;
+}
+.pet-tail-grip {
+  pointer-events: none;
+}
+.pet-stage {
+  touch-action: none;
+}
+.pet-stage .pet-tail-grip {
+  pointer-events: stroke;
+}
+.pet-stage .pet-tail {
+  cursor: grab;
+}
+.pet-stage[data-pulling] {
+  cursor: grabbing;
+}
+/* No room for the balloon between the panels of a phone on its side: it goes over them. */
+@media (max-height: 499.98px) and (min-width: 560px) {
+  :has(> .pet-stage [data-props~="swear"]) {
+    z-index: 1;
+  }
+}
+/* Written, so never mirrored. */
+.pet-flip[data-facing="-1"] .pet-swear-words {
+  transform: scaleX(-1);
+  transform-origin: 330px 0;
+}
+:is(.pet-swear-1, .pet-swear-2) {
+  opacity: 0;
+}
+.pet-feather {
+  position: fixed;
+  z-index: 50;
+  width: 26px;
+  height: 64px;
+  margin: -12px 0 0 -13px;
+  pointer-events: none;
 }
 
 /* Joints */
@@ -934,6 +1005,24 @@
   }
   .pet-flame {
     animation: pet-flame 160ms ease-in-out infinite alternate;
+  }
+  .pet-swear {
+    transform-origin: 420px 30px;
+    animation:
+      pet-pop 300ms ease-out,
+      pet-swear 160ms linear 300ms infinite;
+  }
+  .pet-swear-words text {
+    animation: pet-swear-word 1800ms step-end infinite;
+  }
+  .pet-swear-words .pet-swear-1 {
+    animation-delay: -1200ms;
+  }
+  .pet-swear-words .pet-swear-2 {
+    animation-delay: -600ms;
+  }
+  .pet-feather {
+    animation: pet-feather 2200ms ease-in both;
   }
   .pet-balloon {
     transform-origin: 424px 118px;
@@ -2005,6 +2094,43 @@
   65%,
   90% {
     transform: translateX(-20px) rotate(-12deg);
+  }
+}
+@keyframes pet-swear {
+  25% {
+    transform: translate(-5px, 3px) rotate(-1.2deg);
+  }
+  75% {
+    transform: translate(5px, -3px) rotate(1.2deg);
+  }
+}
+@keyframes pet-swear-word {
+  0% {
+    opacity: 1;
+  }
+  33.34%,
+  100% {
+    opacity: 0;
+  }
+}
+/* Down in zigzag, as feathers fall. */
+@keyframes pet-feather {
+  0% {
+    transform: rotate(30deg);
+  }
+  25% {
+    transform: translate(34px, 40px) rotate(-35deg);
+  }
+  50% {
+    transform: translate(-26px, 90px) rotate(40deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(24px, 140px) rotate(-30deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-8px, 190px) rotate(20deg);
   }
 }
 @keyframes pet-shake {

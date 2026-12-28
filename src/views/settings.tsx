@@ -1,6 +1,7 @@
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
 import { FolderOpen, FolderPlus, LoaderCircle, RefreshCw, RotateCcw, X } from "lucide-react";
+import { hasMotion } from "@/components/pet/phone-motion";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Chips, ViewHeader } from "@/components/view-header";
@@ -70,6 +71,7 @@ function Appearance() {
   const theme = usePreferences((s) => s.theme);
   const pet = usePreferences((s) => s.pet);
   const petWanders = usePreferences((s) => s.petWanders);
+  const petMotion = usePreferences((s) => s.petMotion);
   return (
     <Section title="Aparência">
       <Row title="Tema" description="Cores da interface.">
@@ -92,6 +94,14 @@ function Appearance() {
           description="De vez em quando ele anda ou voa para outro canto da tela."
           checked={petWanders}
           onChange={(petWanders) => usePreferences.setState({ petWanders })}
+        />
+      )}
+      {pet && hasMotion && (
+        <Toggle
+          title="Sentir o movimento do celular"
+          description="Ele se equilibra quando você inclina o celular e fica tonto, depois bravo, se você chacoalhar."
+          checked={petMotion}
+          onChange={(petMotion) => usePreferences.setState({ petMotion })}
         />
       )}
     </Section>
