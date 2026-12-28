@@ -16,6 +16,9 @@ export const providerLabel = (source: Source) =>
 export const needsResolving = ({ source }: Track) =>
   source === "youtube" || source === "ytmusic" || source === "soundcloud";
 
+/** Audius leaves it to the artist; yt-dlp fetches the others. */
+export const canDownload = (track: Track) => !!track.downloadable || needsResolving(track);
+
 function pageUrl(track: Track): string | null {
   const key = track.id.slice(track.id.indexOf(":") + 1);
   switch (track.source) {

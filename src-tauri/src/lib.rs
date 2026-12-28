@@ -1,5 +1,6 @@
 mod downloads;
 mod library;
+mod m4a;
 #[cfg(target_os = "android")]
 mod player;
 mod providers;

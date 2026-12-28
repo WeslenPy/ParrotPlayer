@@ -131,7 +131,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
       if (track.id in get().progress || get().downloadsById[track.id]) return;
       set((s) => ({ progress: { ...s.progress, [track.id]: null } }));
       try {
-        const saved = await backend.downloadTrack(track.id);
+        const saved = await backend.downloadTrack(track);
         set((s) => withDownloads([saved, ...s.downloads.filter((d) => d.id !== saved.id)]));
         toast.success("Disponível offline", { description: track.title });
       } catch (error) {

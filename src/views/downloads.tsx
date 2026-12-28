@@ -22,7 +22,7 @@ export function DownloadsView() {
         <Message
           icon={Download}
           title="Nada baixado ainda"
-          description="Em Descobrir, faixas com o ícone de download foram liberadas pelo artista para ouvir offline."
+          description="Em Descobrir, toque no ícone de download de uma faixa para ouvir offline. No Audius, ele só aparece quando o artista libera."
           action={<Button onClick={() => navigate({ name: "discover" })}>Descobrir músicas</Button>}
         />
       }

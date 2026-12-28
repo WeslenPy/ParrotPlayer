@@ -80,6 +80,7 @@ fn explain(stderr: &str) -> String {
             "Requested format is not available",
             "Nenhum áudio completo disponível",
         ),
+        ("HTTP Error 403", "O site recusou o acesso a esta faixa"),
         ("Unable to download", "Sem conexão com o servidor"),
     ];
     known

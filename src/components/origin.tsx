@@ -1,5 +1,6 @@
 import { Cloud, Download, HardDrive, RadioTower, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canDownload } from "@/lib/providers";
 import type { Track } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 
@@ -30,7 +31,7 @@ export function Origin({ track }: { track: Track }) {
       </span>
     );
   }
-  if (track.downloadable) {
+  if (canDownload(track)) {
     return (
       <Button
         variant="ghost"

@@ -46,7 +46,8 @@ export const backend = {
   removeFolder: (folder: string) => invoke<LibrarySnapshot>("remove_folder", { folder }),
 
   listDownloads: () => invoke<DownloadedTrack[]>("list_downloads"),
-  downloadTrack: (id: string) => invoke<DownloadedTrack>("download_track", { id }),
+  downloadTrack: (track: Track) =>
+    invoke<DownloadedTrack>("download_track", { id: track.id, details: track }),
   cancelDownload: (id: string) => invoke<void>("cancel_download", { id }),
   removeDownload: (id: string) => invoke<void>("remove_download", { id }),
   onDownloadProgress: (

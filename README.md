@@ -3,8 +3,8 @@
 Player de música híbrido para desktop e Android: toca o que está no aparelho e o que está na internet, na mesma fila e nas mesmas playlists.
 
 - **Online:** faixas completas do [Audius](https://audius.co) e rádios do [Radio Browser](https://www.radio-browser.info). Não precisa de conta nem de chave de API.
-- **YouTube, YouTube Music e SoundCloud**: busca e reprodução com o [yt-dlp](https://github.com/yt-dlp/yt-dlp), que já vem no aplicativo e se atualiza sozinho na frequência escolhida em Configurações. Essas faixas tocam só online.
-- **Offline:** pastas locais (MP3, FLAC, OGG, Opus, WAV, M4A, AAC, WebM) e downloads de faixas do Audius liberadas pelo artista.
+- **YouTube, YouTube Music e SoundCloud**: busca e reprodução com o [yt-dlp](https://github.com/yt-dlp/yt-dlp), que já vem no aplicativo e se atualiza sozinho na frequência escolhida em Configurações. Também dá para baixar as faixas para ouvir offline.
+- **Offline:** pastas locais (MP3, FLAC, OGG, Opus, WAV, M4A, AAC, WebM) e downloads de faixas do YouTube, YouTube Music, SoundCloud e, quando o artista libera, do Audius.
 - **Híbrido:** uma faixa baixada toca sempre do disco. Sem conexão, a fila pula o que só existe online.
 
 ## Rodar
@@ -85,7 +85,8 @@ As teclas de mídia do teclado também funcionam.
 - `scripts/fetch-ytdlp.mjs`: baixa o yt-dlp que vai no instalador e no APK
 - `src/lib/not-music.ts`: palpite do que não é música na biblioteca (gravações, mensagens de voz, toques, podcasts, áudios de menos de 1 minuto), para ocultar de uma vez. Ocultar, também deslizando a faixa para a esquerda (`src/components/swipe-row.tsx`), não apaga o arquivo: os ids ficam em `hidden`, em `src/stores/library.ts`
 - `src-tauri/src/library.rs`: leitura de pastas, tags e capas
-- `src-tauri/src/downloads.rs`: downloads
+- `src-tauri/src/downloads.rs`: downloads, direto do Audius e com o yt-dlp nos outros sites
+- `src-tauri/src/m4a.rs`: transforma o AAC baixado em pedaços em um M4A comum, sem recodificar nem precisar do ffmpeg, para a duração e a barra de avanço funcionarem
 - `src-tauri/src/settings.rs`: pasta de downloads (só no desktop) e atualização do yt-dlp
 - `src/stores/preferences.ts`: preferências que só a interface usa
 - `src/lib/theme.ts`: tema escuro ou claro; as cores estão em `src/index.css`

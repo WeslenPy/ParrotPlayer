@@ -29,10 +29,12 @@ const SOUNDCLOUD_SEARCH: &str = "https://api-v2.soundcloud.com/search/tracks";
 /// AAC first, because every system webview decodes it.
 #[cfg(desktop)]
 const YOUTUBE_FORMAT: &str = "ba[ext=m4a][protocol=https]/ba[protocol=https]";
-/// HLS first: about a third of the plain addresses stop with a 403 after the
-/// first megabyte, or right away when asked for the whole file as ExoPlayer does.
 #[cfg(target_os = "android")]
-const YOUTUBE_FORMAT: &str = "ba[protocol^=m3u8]/ba[ext=m4a][protocol=https]/ba[protocol=https]";
+const YOUTUBE_FORMAT: &str = YOUTUBE_WHOLE;
+/// To get the whole file, HLS first: about a third of the plain addresses stop
+/// with a 403 after the first megabyte, or right away when asked for all of it,
+/// as ExoPlayer and downloads do.
+const YOUTUBE_WHOLE: &str = "ba[protocol^=m3u8]/ba[ext=m4a][protocol=https]/ba[protocol=https]";
 /// A single file when there is one, otherwise HLS. Previews of paid tracks are
 /// refused rather than played as if they were the full track.
 const SOUNDCLOUD_FORMAT: &str = "ba[protocol=https][format_id!*=preview]\
@@ -338,7 +340,18 @@ fn locate(id: &str) -> Option<(String, &'static str)> {
     }
 }
 
-fn join_tags(tags: &Value) -> String {
+/// Page and format to download a track.
+pub fn locate_download(id: &str) -> Option<(String, &'static str)> {
+    let (page, format) = locate(id)?;
+    let format = if format == YOUTUBE_FORMAT {
+        YOUTUBE_WHOLE
+    } else {
+        format
+    };
+    Some((page, format))
+}
+
+pub fn join_tags(tags: &Value) -> String {
     let tags = tags.as_array().into_iter().flatten();
     tags.filter_map(Value::as_str)
         .collect::<Vec<_>>()

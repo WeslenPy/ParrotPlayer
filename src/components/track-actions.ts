@@ -12,7 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { openExternal } from "@/lib/backend";
 import { countTracks } from "@/lib/format";
-import { trackPage } from "@/lib/providers";
+import { canDownload, trackPage } from "@/lib/providers";
 import type { Playlist, Track } from "@/lib/types";
 import { useCollection } from "@/stores/collection";
 import { useLibrary } from "@/stores/library";
@@ -70,7 +70,7 @@ export function useTrackActions(track: Track, playlistId?: string) {
     });
   }
   const file: TrackAction[] = [];
-  if (track.downloadable && !downloaded && !downloading) {
+  if (canDownload(track) && !downloaded && !downloading) {
     file.push({
       icon: Download,
       label: "Baixar para ouvir offline",
