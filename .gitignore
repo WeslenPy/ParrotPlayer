@@ -28,3 +28,4 @@ parrot-promo
 # Rust / Tauri
 /src-tauri/target/
 /src-tauri/gen/schemas
+.env
