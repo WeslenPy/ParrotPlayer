@@ -1,0 +1,189 @@
+/*
+ * The parrot and its router without a connection. Sizes are in em, so the font
+ * size of the scene scales everything; the poses come from pet.css.
+ */
+.lost-signal {
+  --pet-beat: 500ms;
+  --pet-gaze-x: 0px;
+  --pet-gaze-y: 0px;
+  --pet-tilt: 0deg;
+  position: relative;
+  width: 20em;
+  height: 14.5em;
+  color: var(--foreground);
+  pointer-events: none;
+}
+.lost-signal-bird {
+  position: absolute;
+  bottom: 0;
+  left: 2.5em;
+  width: 8.8em;
+  height: 11em;
+}
+.lost-signal-router {
+  position: absolute;
+  right: 0.5em;
+  bottom: 0;
+  width: 7.6em;
+  overflow: visible;
+}
+.lost-signal-floor {
+  position: absolute;
+  right: 1em;
+  bottom: -0.1em;
+  left: 1em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--foreground);
+  opacity: 0.08;
+}
+
+.router-light,
+.router-bars {
+  fill: #4a5063;
+}
+.router-light-alert {
+  fill: #f0355f;
+}
+[data-router="searching"] :is(.router-light, .router-bars) {
+  fill: #ff8a3d;
+}
+[data-router="on"] :is(.router-light, .router-bars) {
+  fill: #2bd97c;
+}
+.router-ping,
+.router-reload,
+.router-smoke {
+  opacity: 0;
+}
+[data-router="on"] .router-reload {
+  opacity: 1;
+}
+:is([data-router="searching"], [data-router="on"]) .router-cross {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .router-light-alert {
+    animation: router-blink 900ms steps(2, jump-none) infinite;
+  }
+  /* Bars and lights fill up from left to right while it looks for a signal. */
+  [data-router="searching"] :is(.router-light, .router-bars rect) {
+    animation: router-fill 1200ms ease-in-out infinite;
+  }
+  [data-router="searching"] :is(.router-light:nth-of-type(2), .router-bars rect:nth-child(2)) {
+    animation-delay: 150ms;
+  }
+  [data-router="searching"] :is(.router-light:nth-of-type(3), .router-bars rect:nth-child(3)) {
+    animation-delay: 300ms;
+  }
+  [data-router="searching"] .router-bars rect:nth-child(4) {
+    animation-delay: 450ms;
+  }
+  [data-router="searching"] .router-ping {
+    opacity: 1;
+  }
+  [data-router="searching"] .router-ping circle {
+    transform-origin: 70px 88px;
+    animation: router-ping 1800ms ease-out infinite both;
+  }
+  [data-router="searching"] .router-ping circle + circle {
+    animation-delay: 900ms;
+  }
+  [data-router="off"] .router-cross {
+    transform-origin: 51px 29px;
+    animation: router-cross 350ms ease-out;
+  }
+  [data-router="on"] .router-light {
+    animation: router-blink 180ms steps(2, jump-none) infinite;
+  }
+  [data-router="on"] .router-reload {
+    transform-origin: 67px -10px;
+    animation: router-reload 850ms cubic-bezier(0.5, 0, 0.3, 1) infinite;
+  }
+  [data-router="hit"] .router-body {
+    transform-origin: 70px 112px;
+    animation: router-hit 500ms ease-out infinite;
+  }
+  [data-router="smoking"] .router-smoke {
+    animation: router-smoke 1500ms ease-out infinite;
+  }
+  [data-router="smoking"] .router-smoke + .router-smoke {
+    animation-delay: 500ms;
+  }
+  .lost-signal-caption {
+    animation: router-caption 250ms ease-out;
+  }
+}
+
+@keyframes router-blink {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes router-fill {
+  0%,
+  70%,
+  100% {
+    opacity: 0.2;
+  }
+  30%,
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes router-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@keyframes router-cross {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.4);
+  }
+}
+@keyframes router-reload {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes router-hit {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  65% {
+    transform: translateY(-5px) rotate(6deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes router-smoke {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate(8px, -46px);
+    opacity: 0;
+  }
+}
+@keyframes router-caption {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+}

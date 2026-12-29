@@ -22,7 +22,7 @@ export function RadioView() {
   const [tag, setTag] = useState<string | null>(null);
   const name = useDebounced(search.trim());
   const key = `radio:${country}|${tag}|${name}`;
-  const { data, error, retry } = useRemote(key, (signal) =>
+  const { data, error, retrying, retry } = useRemote(key, (signal) =>
     searchStations({ name, country, tag }, signal),
   );
 
@@ -51,7 +51,7 @@ export function RadioView() {
           />
         </div>
       </ViewHeader>
-      <RemoteContent data={data} error={error} retry={retry}>
+      <RemoteContent data={data} error={error} retrying={retrying} retry={retry}>
         {(stations) =>
           compact ? (
             <TrackList key={key} tracks={stations} />

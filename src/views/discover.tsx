@@ -40,7 +40,7 @@ function Audius() {
   const [chosen, setGenre] = useState<string | null>(null);
   const genre = chosen || null;
   const query = useDebounced(search.trim());
-  const { data, error, retry } = useRemote(
+  const { data, error, retrying, retry } = useRemote(
     query ? `search:${query}` : `trending:${genre}`,
     (signal) => (query ? searchTracks(query, signal) : trending(genre, signal)),
   );
@@ -99,7 +99,7 @@ function Audius() {
         <ProviderChips />
         {!query && genres}
       </ViewHeader>
-      <RemoteContent data={data} error={error} retry={retry}>
+      <RemoteContent data={data} error={error} retrying={retrying} retry={retry}>
         {(tracks) => <TrackList key={`${query}|${genre}`} tracks={tracks} />}
       </RemoteContent>
     </>
@@ -113,7 +113,7 @@ function Site({ provider }: { provider: ResolvedSource }) {
   // Each search may start a program, so wait for the typing to settle.
   const query = useDebounced(search.trim(), 700);
   const ready = Boolean(query);
-  const { data, error, retry } = useRemote(ready ? `${provider}:${query}` : "idle", () =>
+  const { data, error, retrying, retry } = useRemote(ready ? `${provider}:${query}` : "idle", () =>
     ready ? backend.searchProvider(provider, query) : Promise.resolve([]),
   );
 
@@ -143,7 +143,7 @@ function Site({ provider }: { provider: ResolvedSource }) {
         <ProviderChips />
       </ViewHeader>
       {ready ? (
-        <RemoteContent data={data} error={error} retry={retry}>
+        <RemoteContent data={data} error={error} retrying={retrying} retry={retry}>
           {(tracks) => <TrackList key={query} tracks={tracks} />}
         </RemoteContent>
       ) : (

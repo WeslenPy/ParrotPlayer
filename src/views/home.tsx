@@ -1,6 +1,5 @@
-import { WifiOff } from "lucide-react";
 import { CollectionArt } from "@/components/collection-art";
-import { Message } from "@/components/message";
+import { LostConnection, useLost } from "@/components/lost-connection";
 import { Shelf } from "@/components/track-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,7 +45,7 @@ function RemoteShelf(props: {
   fetcher: (signal: AbortSignal) => Promise<Track[]>;
   onShowAll: () => void;
 }) {
-  const { data, error, retry } = useRemote(props.cacheKey, props.fetcher);
+  const { data, error, retrying, retry } = useRemote(props.cacheKey, props.fetcher);
   if (data && !data.length) return null;
   if (data) {
     return (
@@ -73,12 +72,12 @@ function RemoteShelf(props: {
       {error ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {error}{" "}
-          <Button variant="link" size="sm" onClick={retry}>
-            Tentar de novo
+          <Button variant="link" size="sm" onClick={retry} disabled={retrying}>
+            {retrying ? "Tentando…" : "Tentar de novo"}
           </Button>
         </p>
       ) : (
-        <div className="mt-4 flex gap-6 overflow-hidden">
+        <div className="mt-4 flex animate-in gap-6 overflow-hidden fill-mode-both fade-in delay-300">
           {Array.from({ length: 8 }, (_, i) => (
             <Skeleton key={i} className="mb-13 size-38 shrink-0" />
           ))}
@@ -91,6 +90,7 @@ function RemoteShelf(props: {
 /** What Descobrir shows on wide screens before anything is searched. */
 export function Home({ showGenre }: { showGenre: (genre: string) => void }) {
   const online = useOnline((s) => s.online);
+  const { lost, recover } = useLost(!online);
   const favorites = useCollection((s) => s.favorites);
   const playlists = useCollection((s) => s.playlists);
   return (
@@ -112,7 +112,7 @@ export function Home({ showGenre }: { showGenre: (genre: string) => void }) {
           ))}
         </div>
       </section>
-      {online ? (
+      {!lost ? (
         <>
           <RemoteShelf
             title="Em alta na semana"
@@ -137,11 +137,8 @@ export function Home({ showGenre }: { showGenre: (genre: string) => void }) {
           ))}
         </>
       ) : (
-        <Message
-          icon={WifiOff}
-          title="Você está offline"
-          description="Sua biblioteca e seus downloads continuam tocando normalmente."
-        />
+        // The parrot itself finds out when the internet is back.
+        <LostConnection checking={false} found={online} onCheck={() => {}} onDone={recover} />
       )}
     </div>
   );

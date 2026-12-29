@@ -77,7 +77,8 @@ function AppPet() {
   // Its own screen has it too, larger.
   const visiting = useUi((s) => s.view.name === "pet");
   const compact = useCompact();
-  const covered = visiting || (compact && playerOpen && hasTrack);
+  const away = useUi((s) => s.petAway);
+  const covered = visiting || away || (compact && playerOpen && hasTrack);
   // Turned off, it stays until the end of its last scene.
   const dying = usePet((s) => s.reaction === "death");
   const active = ready && (shown || dying);

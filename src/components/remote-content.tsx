@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { CircleAlert, SearchX, WifiOff } from "lucide-react";
+import { SearchX } from "lucide-react";
+import { LostConnection, useLost } from "@/components/lost-connection";
 import { Message } from "@/components/message";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,12 +12,30 @@ import { navigate } from "@/stores/ui";
 export function RemoteContent(props: {
   data?: Track[];
   error?: string;
+  retrying?: boolean;
   retry: () => void;
   children: (tracks: Track[]) => ReactNode;
 }) {
   const online = useOnline((s) => s.online);
-  if (props.data?.length) return props.children(props.data);
-  if (props.data) {
+  const { data, error } = props;
+  const { lost, recover } = useLost(!data && (!online || error !== undefined));
+  if (lost) {
+    return (
+      <LostConnection
+        error={error}
+        // Back online there may be no error, just nothing yet.
+        checking={!data && online && (!!props.retrying || error === undefined)}
+        found={!!data}
+        onCheck={props.retry}
+        onDone={recover}
+        offlineAction={
+          <Button onClick={() => navigate({ name: "library" })}>Abrir biblioteca</Button>
+        }
+      />
+    );
+  }
+  if (data?.length) return props.children(data);
+  if (data) {
     return (
       <Message
         icon={SearchX}
@@ -25,28 +44,13 @@ export function RemoteContent(props: {
       />
     );
   }
-  if (!online) {
-    return (
-      <Message
-        icon={WifiOff}
-        title="Você está offline"
-        description="Sua biblioteca e seus downloads continuam tocando normalmente."
-        action={<Button onClick={() => navigate({ name: "library" })}>Abrir biblioteca</Button>}
-      />
-    );
-  }
-  if (props.error) {
-    return (
-      <Message
-        icon={CircleAlert}
-        title="Não foi possível carregar"
-        description={props.error}
-        action={<Button onClick={props.retry}>Tentar de novo</Button>}
-      />
-    );
-  }
+  // Only shows when it takes a while: a quick answer would make it blink.
   return (
-    <div className="space-y-2 overflow-hidden px-6 compact:px-4" aria-label="Carregando" aria-busy>
+    <div
+      className="animate-in space-y-2 overflow-hidden px-6 fill-mode-both fade-in delay-300 compact:px-4"
+      aria-label="Carregando"
+      aria-busy
+    >
       {Array.from({ length: 12 }, (_, i) => (
         <Skeleton key={i} className="h-12" />
       ))}

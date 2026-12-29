@@ -31,6 +31,8 @@ interface UiState {
   trackSheet: { track: Track; playlistId?: string } | null;
   playlistDialog: PlaylistDialog | null;
   librarySelection: LibrarySelection | null;
+  /** The parrot is busy inside a screen, so it does not walk over the app. */
+  petAway: boolean;
 }
 
 export const useUi = create<UiState>(() => ({
@@ -43,6 +45,7 @@ export const useUi = create<UiState>(() => ({
   trackSheet: null,
   playlistDialog: null,
   librarySelection: null,
+  petAway: false,
 }));
 
 export const navigate = (view: View) => useUi.setState({ view });
