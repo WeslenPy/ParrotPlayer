@@ -37,10 +37,17 @@ export interface PendingDownload {
   error?: string;
 }
 
+/** Chosen by the user: a small picture, as a data URL, or a drawing of the parrot. */
+export type PlaylistCover =
+  | { kind: "image"; url: string }
+  | { kind: "drawing"; tone: string; figure: string };
+
 export interface Playlist {
   id: string;
   name: string;
   tracks: Track[];
+  /** Made of the covers of the tracks when missing. */
+  cover?: PlaylistCover;
 }
 
 export type View =

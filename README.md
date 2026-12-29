@@ -81,6 +81,8 @@ As teclas de mídia do teclado também funcionam.
 - `src/components/pet/lost-signal.tsx`: o papagaio brigando com o roteador quando falta internet ou o servidor não responde. As verificações dele são reais: testa a internet (`hasInternet`, em `src/stores/online.ts`) e refaz a busca
 - `src/lib/notify.ts`: avisos trazidos pelo papagaio; cada um escolhe uma pose de `src/pet/habits.ts`. `src/components/parrot-toast.tsx` os desenha, com um ícone no lugar dele quando está desligado
 - `src/components/pet/dialog-scene.tsx`: o papagaio no topo dos diálogos. Nos de playlist, dança o estilo que o nome sugere (`src/pet/styles.ts`)
+- `src/components/cover-picker.tsx`: capa das playlists, que pode vir das faixas, de uma foto (`src/lib/cover-image.ts` a reduz e ela fica salva com a playlist) ou de um desenho do papagaio (`src/components/playlist-cover.tsx`)
+- `src/components/sortable-list.tsx`: listas que se reordenam arrastando (no toque, segurando antes; no teclado, Alt com as setas). A ordem da biblioteca é `order`, em `src/stores/collection.ts`
 - `src/lib/audius.ts`, `src/lib/radio.ts`: fontes online
 - `src/lib/providers.ts`: sites disponíveis em Descobrir
 - `src-tauri/src/providers.rs`: busca e endereço do áudio no YouTube, YouTube Music e SoundCloud

@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
-import { Pause, Play, Shuffle } from "lucide-react";
+import { Pause, Pencil, Play, Shuffle } from "lucide-react";
 import { CollectionArt, collectionTone } from "@/components/collection-art";
 import { PlayActions } from "@/components/play-actions";
+import { coverTone } from "@/components/playlist-cover";
 import { TrackList } from "@/components/track-list";
 import type { Selection } from "@/components/track-list";
 import { Button } from "@/components/ui/button";
 import { ViewHeader } from "@/components/view-header";
 import { useCompact } from "@/hooks/use-compact";
 import { coverUrl } from "@/lib/cover";
-import type { Track, View } from "@/lib/types";
+import type { PlaylistCover, Track, View } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { currentTrack, isPlayable, usePlayer } from "@/stores/player";
 
@@ -20,6 +21,9 @@ interface CollectionPageProps {
   subtitle?: string;
   tracks: Track[];
   playlistId?: string;
+  cover?: PlaylistCover;
+  /** Makes the art a button that changes it. */
+  onEditCover?: () => void;
   search?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
@@ -59,13 +63,26 @@ function BigPlayButton({ tracks }: { tracks: Track[] }) {
 
 function Hero(props: CollectionPageProps) {
   const { tracks } = props;
-  const backdrop = props.name === "playlist" ? tracks.map(coverUrl).find(Boolean) : null;
+  const { cover } = props;
+  const tone = coverTone(cover);
+  let backdrop: string | null | undefined = null;
+  if (cover?.kind === "image") backdrop = cover.url;
+  else if (props.name === "playlist" && !tone) backdrop = tracks.map(coverUrl).find(Boolean);
+  const art = (
+    <CollectionArt
+      name={props.name}
+      tracks={tracks}
+      cover={cover}
+      moving
+      className="size-[clamp(8rem,26cqw,13rem)] rounded-lg shadow-2xl shadow-black/25 dark:shadow-black/60"
+    />
+  );
   return (
     <header className="@container relative isolate">
       <div
         className={cn(
           "absolute inset-0 -z-10 overflow-hidden",
-          !backdrop && cn("bg-linear-to-br opacity-45", collectionTone(props.name)),
+          !backdrop && cn("bg-linear-to-br opacity-45", tone ?? collectionTone(props.name)),
         )}
         aria-hidden
       >
@@ -80,11 +97,21 @@ function Hero(props: CollectionPageProps) {
       </div>
       <div className="absolute inset-0 -z-10 bg-linear-to-b from-transparent to-card" aria-hidden />
       <div className="flex items-end gap-6 px-6 pt-14 pb-6">
-        <CollectionArt
-          name={props.name}
-          tracks={tracks}
-          className="size-[clamp(8rem,26cqw,13rem)] rounded-lg shadow-2xl shadow-black/25 dark:shadow-black/60"
-        />
+        {props.onEditCover ? (
+          <button
+            type="button"
+            aria-label="Mudar a capa"
+            onClick={props.onEditCover}
+            className="group/art relative shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            {art}
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-black/60 text-sm font-medium text-white opacity-0 transition-opacity group-hover/art:opacity-100 group-focus-visible/art:opacity-100">
+              <Pencil className="size-7" aria-hidden /> Mudar a capa
+            </span>
+          </button>
+        ) : (
+          art
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{props.kind}</p>
           <h1 className="mt-1 line-clamp-2 pb-1 text-[clamp(1.75rem,7cqw,4.5rem)] leading-[1.05] font-extrabold tracking-tighter text-balance break-words">

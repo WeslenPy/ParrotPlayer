@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRemote } from "@/hooks/use-remote";
 import { trending } from "@/lib/audius";
 import { searchStations } from "@/lib/radio";
-import type { Track, View } from "@/lib/types";
+import type { PlaylistCover, Track, View } from "@/lib/types";
 import { useCollection } from "@/stores/collection";
 import { useOnline } from "@/stores/online";
 import { navigate } from "@/stores/ui";
@@ -26,14 +26,14 @@ function greeting() {
   return hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
-function Tile(props: { view: View; name: string; tracks?: Track[] }) {
+function Tile(props: { view: View; name: string; tracks?: Track[]; cover?: PlaylistCover }) {
   return (
     <button
       type="button"
       onClick={() => navigate(props.view)}
       className="flex h-14 items-center gap-3 overflow-hidden rounded-md bg-foreground/10 pr-3 text-left transition-colors outline-none hover:bg-foreground/20 focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <CollectionArt name={props.view.name} tracks={props.tracks} className="size-14 rounded-none" />
+      <CollectionArt name={props.view.name} tracks={props.tracks} cover={props.cover} className="size-14 rounded-none" />
       <span className="line-clamp-2 text-sm leading-tight font-semibold">{props.name}</span>
     </button>
   );
@@ -108,6 +108,7 @@ export function Home({ showGenre }: { showGenre: (genre: string) => void }) {
               view={{ name: "playlist", id: p.id }}
               name={p.name}
               tracks={p.tracks}
+              cover={p.cover}
             />
           ))}
         </div>

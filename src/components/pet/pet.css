@@ -24,6 +24,7 @@
 .pet-stage,
 .pet-toast,
 .pet-cameo,
+.pet-cover,
 .pet-thumb {
   --pet-ms: 1000ms;
   --pet-beat: 500ms;
@@ -70,7 +71,7 @@
   scale: 1.25;
   transform-origin: 50% 98%;
 }
-:is(.pet-toast, .pet-cameo) * {
+:is(.pet-toast, .pet-cameo, .pet-cover) * {
   pointer-events: none;
 }
 
@@ -80,7 +81,12 @@
   animation: none !important;
   pointer-events: none;
 }
-.pet-thumb .pet-parrot {
+/* What repeats goes on for as long as the page is open. */
+.pet-cover .pet-prop-heart {
+  animation-duration: 2200ms;
+  animation-iteration-count: infinite;
+}
+:is(.pet-thumb, .pet-cover) .pet-parrot {
   overflow: hidden;
 }
 

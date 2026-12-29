@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { CoverPicker } from "@/components/cover-picker";
 import { DialogScene } from "@/components/pet/dialog-scene";
 import type { Cue } from "@/components/pet/dialog-scene";
 import { Button } from "@/components/ui/button";
@@ -39,12 +40,18 @@ function cueOf(name: string, playlist?: Playlist): Cue {
     return { key: "empty", look: { body: "still", head: "tilt", wings: "scratch" }, line: "Qual vai ser o nome?" };
   }
   if (name === playlist?.name) {
-    return { key: "same", look: { body: "still", head: "down", props: "glasses" }, line: "Hora de trocar a plaquinha." };
+    return { key: "same", look: { body: "still", head: "down", props: "glasses" }, line: "Hora de uma repaginada!" };
   }
   const style = styleOf({ id: "", source: "local", title: name, genre: name, artist: "", duration: 0 });
   if (style) return { key: style, look: danceTo(style), line: STYLE_LINES[style] };
   return { key: "named", look: { body: "sway", head: "nod", eyes: "happy", beak: "sing", props: "notes" }, line: "Gostei desse nome!" };
 }
+
+const COVER_CUE: Cue = {
+  key: "cover",
+  look: { body: "sway", wings: "out", eyes: "happy", props: "sparkles" },
+  line: "Que obra de arte!",
+};
 
 const DELETE_CUES = {
   ask: { key: "ask", look: { body: "sit", head: "droop", eyes: "half" }, line: "Tem certeza mesmo?" },
@@ -52,17 +59,20 @@ const DELETE_CUES = {
   cancel: { key: "cancel", look: { body: "sway", wings: "up", eyes: "happy", props: "heart" }, line: "Ufa! Ela fica." },
 } satisfies Record<string, Cue>;
 
-function NameForm({ playlist, track }: { playlist?: Playlist; track?: Track }) {
+function EditForm({ playlist, track }: { playlist?: Playlist; track?: Track }) {
   const [name, setName] = useState(playlist?.name ?? "");
-  const { createPlaylist, renamePlaylist } = useCollection.getState();
+  const [cover, setCover] = useState(playlist?.cover);
+  /** It comments on what changed last. */
+  const [painted, setPainted] = useState(false);
+  const { createPlaylist, editPlaylist } = useCollection.getState();
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    if (playlist) renamePlaylist(playlist.id, trimmed);
+    if (playlist) editPlaylist(playlist.id, trimmed, cover);
     else {
-      const id = createPlaylist(trimmed, track ? [track] : []);
+      const id = createPlaylist(trimmed, track ? [track] : [], cover);
       // Adding a track should not take the user away from the current list.
       if (!track) navigate({ name: "playlist", id });
     }
@@ -71,32 +81,45 @@ function NameForm({ playlist, track }: { playlist?: Playlist; track?: Track }) {
 
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <DialogScene cue={cueOf(name.trim(), playlist)} />
+      <DialogScene cue={painted ? COVER_CUE : cueOf(name.trim(), playlist)} />
       <DialogHeader>
-        <DialogTitle>{playlist ? "Renomear playlist" : "Nova playlist"}</DialogTitle>
+        <DialogTitle>{playlist ? "Editar playlist" : "Nova playlist"}</DialogTitle>
         <DialogDescription>
           {playlist
-            ? "Só o nome muda; as faixas continuam nela."
+            ? "Mude o nome e a capa; as faixas continuam nela."
             : track
               ? `Começa com “${track.title}”.`
               : "Pode misturar faixas online e do seu aparelho."}
         </DialogDescription>
       </DialogHeader>
-      <Input
-        autoFocus
-        value={name}
-        maxLength={80}
-        className="h-10 compact:h-11"
-        placeholder="Nome da playlist"
-        aria-label="Nome da playlist"
-        onChange={(e) => setName(e.target.value)}
-      />
+      <CoverPicker
+        cover={cover}
+        tracks={playlist?.tracks ?? (track ? [track] : [])}
+        onChange={(next) => {
+          setCover(next);
+          setPainted(next !== undefined);
+        }}
+      >
+        <Input
+          // Who edits may only want the cover, without the keyboard over it.
+          autoFocus={!playlist}
+          value={name}
+          maxLength={80}
+          className="h-10 compact:h-11"
+          placeholder="Nome da playlist"
+          aria-label="Nome da playlist"
+          onChange={(e) => {
+            setName(e.target.value);
+            setPainted(false);
+          }}
+        />
+      </CoverPicker>
       <DialogFooter>
         <Button type="button" variant="outline" size="lg" className={touch} onClick={close}>
           Cancelar
         </Button>
         <Button type="submit" size="lg" className={touch} disabled={!name.trim()}>
-          {playlist ? "Renomear" : "Criar playlist"}
+          {playlist ? "Salvar" : "Criar playlist"}
         </Button>
       </DialogFooter>
     </form>
@@ -143,9 +166,9 @@ export function PlaylistDialog() {
   if (current && current !== dialog) setDialog(current);
   return (
     <Dialog open={current !== null} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="*:data-[slot=dialog-close]:rounded-full *:data-[slot=dialog-close]:bg-popover/80 *:data-[slot=dialog-close]:hover:bg-popover compact:*:data-[slot=dialog-close]:size-9">
-        {dialog?.mode === "create" && <NameForm track={dialog.track} />}
-        {dialog?.mode === "rename" && <NameForm playlist={dialog.playlist} />}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto *:data-[slot=dialog-close]:rounded-full *:data-[slot=dialog-close]:bg-popover/80 *:data-[slot=dialog-close]:hover:bg-popover compact:*:data-[slot=dialog-close]:size-9">
+        {dialog?.mode === "create" && <EditForm track={dialog.track} />}
+        {dialog?.mode === "edit" && <EditForm playlist={dialog.playlist} />}
         {dialog?.mode === "delete" && <DeleteForm playlist={dialog.playlist} />}
       </DialogContent>
     </Dialog>

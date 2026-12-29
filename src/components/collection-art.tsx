@@ -1,8 +1,9 @@
 import { Download, HardDrive, Heart, ListMusic, RadioTower } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Cover } from "@/components/cover";
+import { ChosenCover } from "@/components/playlist-cover";
 import { coverUrl } from "@/lib/cover";
-import type { Track, View } from "@/lib/types";
+import type { PlaylistCover, Track, View } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Look of the collections that have no cover of their own. */
@@ -16,10 +17,13 @@ const LOOKS: Partial<Record<View["name"], { icon: LucideIcon; tone: string }>> =
 export const collectionTone = (name: View["name"]) =>
   LOOKS[name]?.tone ?? "from-neutral-500 to-neutral-800";
 
-/** Icon tile, or the covers of the first tracks for a playlist. */
+/** Icon tile; for a playlist, its own cover or those of the first tracks. */
 export function CollectionArt(props: {
   name: View["name"];
   tracks?: Track[];
+  cover?: PlaylistCover;
+  /** Lets a drawn cover move. For large ones. */
+  moving?: boolean;
   className?: string;
 }) {
   const look = LOOKS[props.name];
@@ -39,7 +43,9 @@ export function CollectionArt(props: {
       )}
       aria-hidden
     >
-      {covers.length >= 4 ? (
+      {props.cover ? (
+        <ChosenCover cover={props.cover} moving={props.moving} />
+      ) : covers.length >= 4 ? (
         <span className="grid size-full grid-cols-2">
           {covers.slice(0, 4).map((track) => (
             <Cover key={track.id} track={track} className="size-full rounded-none" />

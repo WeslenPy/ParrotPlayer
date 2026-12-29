@@ -1,31 +1,24 @@
-import { ChevronRight, Heart, ListMusic, Plus } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
+import { CollectionArt } from "@/components/collection-art";
+import { SortableList } from "@/components/sortable-list";
 import { ViewHeader } from "@/components/view-header";
 import { Button } from "@/components/ui/button";
 import { countTracks } from "@/lib/format";
-import type { View } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { useCollection } from "@/stores/collection";
+import type { PlaylistCover, Track, View } from "@/lib/types";
+import { entriesOf, useCollection } from "@/stores/collection";
 import { navigate, openPlaylistDialog } from "@/stores/ui";
 
-function Entry(props: { view: View; icon: LucideIcon; name: string; count: number; accent?: boolean }) {
+function Entry(props: { view: View; name: string; tracks: Track[]; cover?: PlaylistCover }) {
   return (
     <button
       type="button"
       onClick={() => navigate(props.view)}
       className="flex h-16 w-full items-center gap-3 rounded-lg px-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
     >
-      <span
-        className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-md",
-          props.accent ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-        )}
-      >
-        <props.icon className="size-5" aria-hidden />
-      </span>
+      <CollectionArt name={props.view.name} tracks={props.tracks} cover={props.cover} className="size-12" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{props.name}</span>
-        <span className="block text-xs text-muted-foreground">{countTracks(props.count)}</span>
+        <span className="block text-xs text-muted-foreground">{countTracks(props.tracks.length)}</span>
       </span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </button>
@@ -34,8 +27,10 @@ function Entry(props: { view: View; icon: LucideIcon; name: string; count: numbe
 
 /** Index of playlists for the compact layout, which has no sidebar. */
 export function PlaylistsView() {
-  const favorites = useCollection((s) => s.favorites.length);
+  const favorites = useCollection((s) => s.favorites);
   const playlists = useCollection((s) => s.playlists);
+  const order = useCollection((s) => s.order);
+  const { reorder } = useCollection.getState();
   return (
     <>
       <ViewHeader
@@ -47,16 +42,16 @@ export function PlaylistsView() {
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-        <Entry view={{ name: "favorites" }} icon={Heart} name="Favoritas" count={favorites} accent />
-        {playlists.map((p) => (
-          <Entry
-            key={p.id}
-            view={{ name: "playlist", id: p.id }}
-            icon={ListMusic}
-            name={p.name}
-            count={p.tracks.length}
-          />
-        ))}
+        <SortableList
+          ids={entriesOf({ playlists, order }).filter((id) => id !== "library" && id !== "downloads")}
+          onReorder={reorder}
+          render={(id) => {
+            const playlist = playlists.find((p) => p.id === id);
+            if (!playlist) return <Entry view={{ name: "favorites" }} name="Favoritas" tracks={favorites} />;
+            const { name, tracks, cover } = playlist;
+            return <Entry view={{ name: "playlist", id }} name={name} tracks={tracks} cover={cover} />;
+          }}
+        />
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { usePreferences } from "./preferences";
 
 type PlaylistDialog =
   | { mode: "create"; track?: Track }
-  | { mode: "rename" | "delete"; playlist: Playlist };
+  | { mode: "edit" | "delete"; playlist: Playlist };
 
 /** Choosing several tracks of the library at once. */
 export interface LibrarySelection {

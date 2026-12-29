@@ -4,11 +4,12 @@ import type { LucideIcon } from "lucide-react";
 import { CollectionArt } from "@/components/collection-art";
 import { ParrotIcon } from "@/components/pet/parrot-icon";
 import { HungerDot } from "@/components/pet/pet-button";
+import { SortableList } from "@/components/sortable-list";
 import { Button } from "@/components/ui/button";
 import { countPending, countTracks } from "@/lib/format";
-import type { Track, View } from "@/lib/types";
+import type { PlaylistCover, Track, View } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useCollection } from "@/stores/collection";
+import { entriesOf, useCollection } from "@/stores/collection";
 import { useLibrary } from "@/stores/library";
 import { navigate, openPlaylistDialog, useUi } from "@/stores/ui";
 
@@ -47,7 +48,7 @@ function NavItem(props: { view: View; icon: LucideIcon; label: string; badge?: R
   );
 }
 
-function Collection(props: { view: View; name: string; detail: string; tracks: Track[] }) {
+function Collection(props: { view: View; name: string; detail: string; tracks: Track[]; cover?: PlaylistCover }) {
   const active = useActive(props.view);
   return (
     <button
@@ -61,7 +62,7 @@ function Collection(props: { view: View; name: string; detail: string; tracks: T
         active ? "bg-secondary" : "hover:bg-foreground/10",
       )}
     >
-      <CollectionArt name={props.view.name} tracks={props.tracks} className="size-12" />
+      <CollectionArt name={props.view.name} tracks={props.tracks} cover={props.cover} className="size-12" />
       <span className="min-w-0 flex-1 narrow:sr-only">
         <span className="block truncate text-sm font-medium">{props.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{props.detail}</span>
@@ -81,6 +82,50 @@ export function Sidebar() {
   const downloads = useLibrary((s) => s.downloads);
   const pending = useLibrary((s) => s.pending.length);
   const local = useLibrary((s) => s.tracks);
+  const order = useCollection((s) => s.order);
+  const { reorder } = useCollection.getState();
+
+  function entry(id: string) {
+    switch (id) {
+      case "favorites":
+        return (
+          <Collection
+            view={{ name: id }}
+            name="Favoritas"
+            detail={countTracks(favorites.length)}
+            tracks={favorites}
+          />
+        );
+      case "library":
+        return (
+          <Collection
+            view={{ name: id }}
+            name="Músicas locais"
+            detail={countTracks(local.length)}
+            tracks={local}
+          />
+        );
+      case "downloads":
+        return (
+          <Collection
+            view={{ name: id }}
+            name="Downloads"
+            detail={[countTracks(downloads.length), pending && countPending(pending)].filter(Boolean).join(" · ")}
+            tracks={downloads}
+          />
+        );
+    }
+    const playlist = playlists.find((p) => p.id === id)!;
+    return (
+      <Collection
+        view={{ name: "playlist", id }}
+        name={playlist.name}
+        detail={`Playlist · ${countTracks(playlist.tracks.length)}`}
+        tracks={playlist.tracks}
+        cover={playlist.cover}
+      />
+    );
+  }
 
   return (
     <nav aria-label="Principal" className="flex w-68 shrink-0 flex-col gap-2 narrow:w-20">
@@ -109,33 +154,7 @@ export function Sidebar() {
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto narrow:[scrollbar-width:none]">
-          <Collection
-            view={{ name: "favorites" }}
-            name="Favoritas"
-            detail={countTracks(favorites.length)}
-            tracks={favorites}
-          />
-          <Collection
-            view={{ name: "library" }}
-            name="Músicas locais"
-            detail={countTracks(local.length)}
-            tracks={local}
-          />
-          <Collection
-            view={{ name: "downloads" }}
-            name="Downloads"
-            detail={[countTracks(downloads.length), pending && countPending(pending)].filter(Boolean).join(" · ")}
-            tracks={downloads}
-          />
-          {playlists.map((p) => (
-            <Collection
-              key={p.id}
-              view={{ name: "playlist", id: p.id }}
-              name={p.name}
-              detail={`Playlist · ${countTracks(p.tracks.length)}`}
-              tracks={p.tracks}
-            />
-          ))}
+          <SortableList ids={entriesOf({ playlists, order })} render={entry} onReorder={reorder} />
         </div>
       </Panel>
     </nav>
