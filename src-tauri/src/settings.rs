@@ -46,7 +46,7 @@ impl UpdateInterval {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Values {
     /// `None` keeps downloads in the app data directory.
@@ -55,6 +55,19 @@ struct Values {
     /// Last successful check, in seconds since 1970, so that the interval
     /// also counts the time during which the app was closed.
     ytdlp_checked_at: u64,
+    /// Whether new versions of the app are downloaded by themselves.
+    app_updates: bool,
+}
+
+impl Default for Values {
+    fn default() -> Self {
+        Self {
+            download_dir: None,
+            ytdlp_updates: UpdateInterval::default(),
+            ytdlp_checked_at: 0,
+            app_updates: true,
+        }
+    }
 }
 
 pub struct Settings {
@@ -62,6 +75,8 @@ pub struct Settings {
     values: Mutex<Values>,
     /// Wakes the updater when the interval changes.
     pub interval_changed: Notify,
+    /// Wakes the updater of the app when the user turns it on.
+    pub app_updates_changed: Notify,
 }
 
 /// What the interface shows.
@@ -79,6 +94,7 @@ impl Settings {
         Self {
             values: Mutex::new(read_json(&path)),
             interval_changed: Notify::new(),
+            app_updates_changed: Notify::new(),
             path,
         }
     }
@@ -99,6 +115,16 @@ impl Settings {
 
     pub fn ytdlp_checked(&self, now: u64) -> Result<(), String> {
         self.change(|v| v.ytdlp_checked_at = now)
+    }
+
+    pub fn app_updates(&self) -> bool {
+        self.values.lock().unwrap().app_updates
+    }
+
+    pub fn set_app_updates(&self, on: bool) -> Result<(), String> {
+        self.change(|v| v.app_updates = on)?;
+        self.app_updates_changed.notify_one();
+        Ok(())
     }
 
     /// Changes the values only if they could be saved.
@@ -210,10 +236,13 @@ mod tests {
             .change(|v| v.download_dir = Some(dir.clone()))
             .unwrap();
         settings.ytdlp_checked(1_000_000).unwrap();
+        assert!(settings.app_updates());
+        settings.set_app_updates(false).unwrap();
 
         let reopened = Settings::open(&dir);
         assert_eq!(reopened.download_dir(), Some(dir.clone()));
         assert!(!reopened.ytdlp_check_due(1_000_001));
+        assert!(!reopened.app_updates());
         fs::remove_dir_all(dir).unwrap();
     }
 

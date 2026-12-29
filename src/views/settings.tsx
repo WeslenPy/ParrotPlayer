@@ -1,11 +1,12 @@
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
-import { FolderOpen, FolderPlus, LoaderCircle, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { CircleArrowUp, FolderOpen, FolderPlus, LoaderCircle, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { hasMotion } from "@/components/pet/phone-motion";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Chips, ViewHeader } from "@/components/view-header";
-import type { Networks, UpdateInterval } from "@/lib/backend";
+import { openExternal } from "@/lib/backend";
+import type { AppUpdate, Networks, UpdateInterval } from "@/lib/backend";
 import { hasResolver, isAndroid, isNative } from "@/lib/platform";
 import { countTracks, formatSize } from "@/lib/format";
 import { PROVIDERS } from "@/lib/providers";
@@ -15,6 +16,7 @@ import { useLibrary } from "@/stores/library";
 import { usePreferences } from "@/stores/preferences";
 import { useSettings } from "@/stores/settings";
 import { useUi } from "@/stores/ui";
+import { useUpdates } from "@/stores/updates";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -281,6 +283,58 @@ function Online() {
   );
 }
 
+const RELEASES = "https://github.com/WeslenPy/ParrotPlayer/releases";
+
+function describePhase({ current, phase }: AppUpdate) {
+  switch (phase.kind) {
+    case "idle":
+      return `Você usa a versão ${current}.`;
+    case "checking":
+      return "Procurando uma versão nova…";
+    case "downloading":
+      return `Baixando a versão ${phase.version}. Pode continuar usando o aplicativo.`;
+    case "ready":
+      return `A versão ${phase.version} está pronta. Você usa a ${current}.`;
+  }
+}
+
+function Updates() {
+  const { info, installing, check, install, setAutomatic } = useUpdates();
+  if (!info) return null;
+  const { kind } = info.phase;
+  const busy = kind === "checking" || kind === "downloading";
+  const release = kind === "ready" ? `${RELEASES}/latest` : `${RELEASES}/tag/v${info.current}`;
+  return (
+    <Section title="Atualizações">
+      <Row title="ParrotPlayer" description={<span role="status">{describePhase(info)}</span>}>
+        <Button variant="ghost" onClick={() => openExternal(release)}>
+          Ver novidades
+        </Button>
+        {kind === "ready" ? (
+          <Button disabled={installing} onClick={() => void install()}>
+            {installing ? <LoaderCircle className="animate-spin" /> : <CircleArrowUp />}
+            {isAndroid ? "Atualizar" : "Reiniciar e atualizar"}
+          </Button>
+        ) : (
+          <Button disabled={busy} onClick={() => void check()}>
+            <RefreshCw className={busy ? "animate-spin" : undefined} /> Procurar agora
+          </Button>
+        )}
+      </Row>
+      <Toggle
+        title="Baixar atualizações automaticamente"
+        description={
+          isAndroid
+            ? "Baixa no Wi-Fi. No Android 12 ou mais novo, instala quando o aplicativo está fora da tela e sem tocar nada, depois que você permitir na primeira vez."
+            : "Baixa enquanto você usa o aplicativo. Só instala quando você pedir."
+        }
+        checked={info.automatic}
+        onChange={(automatic) => void setAutomatic(automatic)}
+      />
+    </Section>
+  );
+}
+
 export function SettingsView() {
   useEffect(() => {
     if (hasResolver) void useSettings.getState().load();
@@ -296,6 +350,7 @@ export function SettingsView() {
           {isNative && <LocalMusic />}
           <Playback />
           {hasResolver && <Online />}
+          <Updates />
         </div>
       </div>
     </>

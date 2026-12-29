@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { HistoryInput } from "@/components/search-history";
 import { SettingsButton } from "@/components/settings-button";
 import { Button } from "@/components/ui/button";
+import { UpdateButton } from "@/components/update-button";
 import { providerLabel } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { useOnline } from "@/stores/online";
@@ -75,6 +76,7 @@ export function TopBar() {
           />
           {online ? "Online" : "Offline"}
         </p>
+        <UpdateButton />
         <SettingsButton />
       </div>
     </header>

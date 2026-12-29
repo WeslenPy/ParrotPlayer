@@ -51,6 +51,25 @@ Cada push na `main` gera os instaladores de Windows e Linux e um APK por arquite
 
 Use sempre o mesmo keystore: o Android recusa atualizações com outra assinatura.
 
+### Atualização automática
+
+O aplicativo procura uma versão nova ao abrir e uma vez por dia, e a baixa enquanto é usado. No computador, só instala quando o usuário pede; depois reabre na mesma faixa e posição. No Android, baixa no Wi-Fi e, depois que o usuário permite na primeira vez, instala sozinho após 5 minutos fora da tela sem tocar nem baixar nada (Android 12 ou mais novo; nos anteriores, pede um toque).
+
+A release inclui `latest.json` (computador) e `android.json`, que os aplicativos instalados leem. Os instaladores de Windows e Linux são assinados com uma chave própria, diferente do keystore. Para criá-la, uma única vez:
+
+```sh
+pnpm tauri signer generate -w ~/.tauri/parrotplayer.key
+```
+
+Copie o conteúdo de `parrotplayer.key.pub` para `plugins.updater.pubkey`, em `src-tauri/tauri.conf.json`, e cadastre os segredos; sem eles a release falha:
+
+| Segredo | Conteúdo |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | conteúdo de `parrotplayer.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | senha da chave |
+
+Guarde uma cópia da chave e da senha. Sem elas, quem já tem o aplicativo não recebe mais atualizações e precisa reinstalar.
+
 ## Testar
 
 ```sh
@@ -92,10 +111,13 @@ As teclas de mídia do teclado também funcionam.
 - `src-tauri/src/library.rs`: leitura de pastas, tags e capas
 - `src-tauri/src/downloads.rs`: downloads, direto do Audius e com o yt-dlp nos outros sites. Os que não terminaram ficam em `pending`, em `src/stores/library.ts`, salvos entre sessões: os interrompidos continuam ao abrir o app com internet, e os que falharam esperam o usuário
 - `src-tauri/src/cache.rs`: músicas online (menos rádios) guardadas depois de 30 segundos de reprodução (`keepPlayed`, em `src/stores/player.ts`), para não repetir o stream. YouTube, YouTube Music e SoundCloud passam pelo yt-dlp, como nos downloads. No Android, só guarda nas redes que o usuário escolheu (`keepOn`; por padrão, Wi-Fi) e para se a rede mudar no meio. Não expiram; o usuário as apaga ou desliga em Configurações
+- `src-tauri/src/updates.rs`: procura, baixa e guarda versões novas do aplicativo; a instalação fica em `updates/desktop.rs` (instaladores assinados, pelo atualizador do Tauri) e `updates/android.rs` (APK, por `UpdaterPlugin.kt` e `UpdateJob.kt`). A interface está em `src/stores/updates.ts`, e a retomada da música em `saveForRestart`, em `src/stores/persistence.ts`
+- `src-tauri/installer.nsh`: encerra o yt-dlp antes de o instalador do Windows trocar os arquivos
+- `scripts/release-manifest.mjs`: escreve `latest.json` e `android.json`
 - `src-tauri/src/m4a.rs`: transforma o AAC baixado em pedaços em um M4A comum, sem recodificar nem precisar do ffmpeg, para a duração e a barra de avanço funcionarem
-- `src-tauri/src/settings.rs`: pasta de downloads (só no desktop) e atualização do yt-dlp
+- `src-tauri/src/settings.rs`: pasta de downloads (só no desktop) e atualização do yt-dlp e do aplicativo
 - `src/stores/preferences.ts`: preferências que só a interface usa
 - `src/lib/theme.ts`: tema escuro ou claro; as cores estão em `src/index.css`
-- `src-tauri/gen/android/app/src/main/java/`: serviço de reprodução e plugins do Android (player e yt-dlp)
+- `src-tauri/gen/android/app/src/main/java/`: serviço de reprodução e plugins do Android (player, yt-dlp e atualização)
 
 Os dados ficam em `%APPDATA%\com.parrotplayer.desktop` no Windows. Os downloads também, a menos que você escolha outra pasta em Configurações (ícone de engrenagem). As páginas só acessam pastas que você adicionou e as faixas baixadas.

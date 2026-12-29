@@ -548,6 +548,8 @@ pub async fn download_track(
             return Err("Download já em andamento".into());
         }
         active.insert(id.clone(), cancelled.clone());
+        #[cfg(target_os = "android")]
+        crate::updates::set_downloading(&app, true);
     }
     let fetch = async {
         if id.starts_with("audius:") {
@@ -560,7 +562,12 @@ pub async fn download_track(
         result = fetch => result,
         () = cancelled.notified() => Err("Download cancelado".into()),
     };
-    downloads.active.lock().unwrap().remove(&id);
+    {
+        let mut active = downloads.active.lock().unwrap();
+        active.remove(&id);
+        #[cfg(target_os = "android")]
+        crate::updates::set_downloading(&app, !active.is_empty());
+    }
 
     let track = result?;
     app.asset_protocol_scope()

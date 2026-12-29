@@ -17,6 +17,10 @@ import com.google.common.util.concurrent.ListenableFuture
 /** Keeps music playing, with its notification, while the app is not visible. */
 class PlaybackService : MediaSessionService() {
   private var session: MediaSession? = null
+    set(value) {
+      field = value
+      current = value
+    }
 
   @OptIn(UnstableApi::class)
   override fun onCreate() {
@@ -61,6 +65,14 @@ class PlaybackService : MediaSessionService() {
   companion object {
     /** Receives next (1) and previous (-1), since the interface owns the queue. */
     var onSkip: ((Int) -> Unit)? = null
+
+    private var current: MediaSession? = null
+
+    /** Also while it loads. Only for the main thread. */
+    val isPlaying: Boolean
+      get() = current?.player?.run {
+        playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
+      } ?: false
   }
 }
 

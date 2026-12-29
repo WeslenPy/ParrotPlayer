@@ -19,11 +19,12 @@ import { hideSplashAfter } from "@/lib/splash";
 import { cn } from "@/lib/utils";
 import { useCache } from "@/stores/cache";
 import { resumeDownloads, useLibrary } from "@/stores/library";
-import { initPersistence } from "@/stores/persistence";
+import { continuePlayback, initPersistence } from "@/stores/persistence";
 import { startPet, usePet } from "@/stores/pet";
 import { currentTrack, usePlayer } from "@/stores/player";
 import { usePreferences } from "@/stores/preferences";
 import { useUi } from "@/stores/ui";
+import { useUpdates } from "@/stores/updates";
 import { DiscoverView } from "@/views/discover";
 import { DownloadsView } from "@/views/downloads";
 import { FavoritesView } from "@/views/favorites";
@@ -41,7 +42,9 @@ const loading = Promise.all([
   initPersistence(),
 ]);
 // Later than the restored session, which the parrot must not react to.
-void hideSplashAfter(loading).then(() => usePet.setState({ ready: true }));
+const shown = hideSplashAfter(loading).then(() => usePet.setState({ ready: true }));
+void Promise.all([loading, shown]).then(continuePlayback, () => {});
+void shown.then(() => useUpdates.getState().init()).catch(console.error);
 loading.then(resumeDownloads).catch((error) =>
   notify.bad({
     pose: "failed",

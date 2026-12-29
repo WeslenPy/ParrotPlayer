@@ -7,6 +7,7 @@ mod player;
 mod providers;
 mod settings;
 mod storage;
+mod updates;
 mod ytdlp;
 
 #[cfg(desktop)]
@@ -193,9 +194,13 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(player::init()).plugin(ytdlp::init());
+    let builder = builder
+        .plugin(player::init())
+        .plugin(ytdlp::init())
+        .plugin(updates::init());
 
     builder
         .plugin(tauri_plugin_opener::init())
@@ -229,6 +234,14 @@ pub fn run() {
                 let ytdlp = handle.state::<ytdlp::YtDlp>();
                 ytdlp
                     .keep_updated(&handle.state::<settings::Settings>())
+                    .await;
+            });
+            app.manage(updates::Updates::new(&data_dir));
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                handle
+                    .state::<updates::Updates>()
+                    .keep_updated(&handle)
                     .await;
             });
             app.manage(downloads);
@@ -265,6 +278,10 @@ pub fn run() {
             #[cfg(desktop)]
             settings::open_download_dir,
             settings::set_ytdlp_updates,
+            updates::get_app_update,
+            updates::check_app_update,
+            updates::install_app_update,
+            updates::set_app_updates,
             providers::search_provider,
             providers::resolve_stream,
         ])

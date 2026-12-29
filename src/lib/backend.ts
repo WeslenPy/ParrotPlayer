@@ -39,6 +39,14 @@ export interface Settings {
   ytdlpUpdates: UpdateInterval;
 }
 
+/** The version of the app and what is being done about a newer one. */
+export interface AppUpdate {
+  current: string;
+  /** Whether new versions are downloaded without being asked. */
+  automatic: boolean;
+  phase: { kind: "idle" | "checking" } | { kind: "downloading" | "ready"; version: string };
+}
+
 const STATE_KEY = "parrotplayer.state";
 
 export const backend = {
@@ -93,6 +101,15 @@ export const backend = {
   openDownloadDir: () => invoke<void>("open_download_dir"),
   setYtdlpUpdates: (interval: UpdateInterval) =>
     invoke<Settings>("set_ytdlp_updates", { interval }),
+
+  getAppUpdate: () => invoke<AppUpdate>("get_app_update"),
+  /** Also downloads what it finds. */
+  checkAppUpdate: () => invoke<AppUpdate>("check_app_update"),
+  /** Usually ends the app. Returns if the user gives up. */
+  installAppUpdate: () => invoke<void>("install_app_update"),
+  setAppUpdates: (automatic: boolean) => invoke<AppUpdate>("set_app_updates", { automatic }),
+  onAppUpdate: (handler: (update: AppUpdate) => void) =>
+    listen<AppUpdate>("app-update", (e) => handler(e.payload)),
 
   async loadState(): Promise<unknown> {
     if (isNative) return invoke("load_state");

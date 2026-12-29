@@ -50,7 +50,8 @@ interface PlayerState extends Queue {
   enqueue: (track: Track) => void;
   removeFromQueue: (key: string) => void;
   clearUpcoming: () => void;
-  restore: (saved: SavedPlayer) => void;
+  /** `position` in seconds, when it is known better than by the last save. */
+  restore: (saved: SavedPlayer, position?: number) => void;
 }
 
 export type SavedPlayer = Pick<PlayerState, "items" | "index" | "repeat" | "shuffled">;
@@ -425,9 +426,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     clearUpcoming: () => set((s) => ({ items: s.items.slice(0, s.index + 1) })),
 
-    restore(saved) {
+    restore(saved, at) {
       const track = currentTrack(saved);
-      const position = Number(localStorage.getItem(POSITION_KEY)) || 0;
+      const position = at ?? (Number(localStorage.getItem(POSITION_KEY)) || 0);
       set({
         ...saved,
         duration: track?.duration ?? 0,
