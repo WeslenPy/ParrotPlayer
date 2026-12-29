@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { backend } from "@/lib/backend";
 import type { LibrarySnapshot } from "@/lib/backend";
 import { isAndroid, isNative } from "@/lib/platform";
-import type { DownloadedTrack, Track } from "@/lib/types";
+import type { DownloadedTrack, PendingDownload, Track } from "@/lib/types";
 import { usePreferences } from "./preferences";
 
 interface LibraryState {
@@ -18,6 +18,8 @@ interface LibraryState {
   scanning: boolean;
   downloads: DownloadedTrack[];
   downloadsById: Record<string, DownloadedTrack>;
+  /** Downloads that did not finish: running, interrupted or failed. */
+  pending: PendingDownload[];
   /** Running downloads, from 0 to 1; null while the size is unknown. */
   progress: Record<string, number | null>;
   init: () => Promise<void>;
@@ -27,6 +29,7 @@ interface LibraryState {
   hide: (ids: string[]) => void;
   unhide: (ids: string[]) => void;
   download: (track: Track) => Promise<void>;
+  /** Stops a download, or gives up on one that failed. */
   cancelDownload: (track: Track) => void;
   removeDownload: (track: Track) => Promise<void>;
 }
@@ -36,6 +39,9 @@ const withDownloads = (downloads: DownloadedTrack[]) => ({
   downloadsById: Object.fromEntries(downloads.map((d) => [d.id, d])),
 });
 
+const withoutPending = (pending: PendingDownload[], id: string) =>
+  pending.filter((p) => p.track.id !== id);
+
 const withHidden = (found: Track[], hidden: string[]) => {
   const out = new Set(hidden);
   return { found, hidden, tracks: out.size ? found.filter((t) => !out.has(t.id)) : found };
@@ -44,6 +50,26 @@ const withHidden = (found: Track[], hidden: string[]) => {
 /** Brings back what was hidden in previous sessions. */
 export const restoreHidden = (hidden: string[]) =>
   useLibrary.setState((s) => withHidden(s.found, hidden));
+
+/** Brings back the downloads that previous sessions did not finish. */
+export const restorePending = (pending: PendingDownload[]) =>
+  useLibrary.setState((s) => {
+    const started = new Set(s.pending.map((p) => p.track.id));
+    return { pending: [...pending.filter((p) => !started.has(p.track.id)), ...s.pending] };
+  });
+
+/**
+ * Continues what was running when the app closed. What failed waits for the user.
+ * Must run after the finished downloads are known.
+ */
+export function resumeDownloads() {
+  const { pending, downloadsById, download } = useLibrary.getState();
+  // Closed between saving the track and saving this list.
+  const missing = pending.filter((p) => !(p.track.id in downloadsById));
+  if (missing.length < pending.length) useLibrary.setState({ pending: missing });
+  if (!navigator.onLine) return;
+  for (const { track, error } of missing) if (!error) void download(track);
+}
 
 export const useLibrary = create<LibraryState>((set, get) => {
   async function scan(action: () => Promise<LibrarySnapshot | null>) {
@@ -79,6 +105,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     scanning: false,
     downloads: [],
     downloadsById: {},
+    pending: [],
     progress: {},
 
     async init() {
@@ -129,12 +156,28 @@ export const useLibrary = create<LibraryState>((set, get) => {
         return;
       }
       if (track.id in get().progress || get().downloadsById[track.id]) return;
-      set((s) => ({ progress: { ...s.progress, [track.id]: null } }));
+      set((s) => ({
+        progress: { ...s.progress, [track.id]: null },
+        // A new attempt keeps its place in the list.
+        pending: s.pending.some((p) => p.track.id === track.id)
+          ? s.pending.map((p) => (p.track.id === track.id ? { track } : p))
+          : [...s.pending, { track }],
+      }));
       try {
         const saved = await backend.downloadTrack(track);
-        set((s) => withDownloads([saved, ...s.downloads.filter((d) => d.id !== saved.id)]));
+        set((s) => ({
+          ...withDownloads([saved, ...s.downloads.filter((d) => d.id !== saved.id)]),
+          pending: withoutPending(s.pending, track.id),
+        }));
         toast.success("Disponível offline", { description: track.title });
       } catch (error) {
+        // Cancelled by the user, who does not need to be told.
+        if (!get().pending.some((p) => p.track.id === track.id)) return;
+        set((s) => ({
+          pending: s.pending.map((p) =>
+            p.track.id === track.id ? { track, error: String(error) } : p,
+          ),
+        }));
         toast.error(`Download de “${track.title}” não concluído`, { description: String(error) });
       } finally {
         clearProgress(track.id);
@@ -142,7 +185,9 @@ export const useLibrary = create<LibraryState>((set, get) => {
     },
 
     cancelDownload(track) {
-      void backend.cancelDownload(track.id);
+      const running = track.id in get().progress;
+      set((s) => ({ pending: withoutPending(s.pending, track.id) }));
+      if (running) void backend.cancelDownload(track.id);
     },
 
     async removeDownload(track) {

@@ -17,7 +17,8 @@ import { useCompact } from "@/hooks/use-compact";
 import { useMediaControls } from "@/hooks/use-media-controls";
 import { hideSplashAfter } from "@/lib/splash";
 import { cn } from "@/lib/utils";
-import { useLibrary } from "@/stores/library";
+import { useCache } from "@/stores/cache";
+import { resumeDownloads, useLibrary } from "@/stores/library";
 import { initPersistence } from "@/stores/persistence";
 import { startPet, usePet } from "@/stores/pet";
 import { currentTrack, usePlayer } from "@/stores/player";
@@ -34,10 +35,14 @@ import { RadioView } from "@/views/radio";
 import { SettingsView } from "@/views/settings";
 
 // Runs once per page load, outside React, so StrictMode does not repeat it.
-const loading = Promise.all([useLibrary.getState().init(), initPersistence()]);
+const loading = Promise.all([
+  useLibrary.getState().init(),
+  useCache.getState().init(),
+  initPersistence(),
+]);
 // Later than the restored session, which the parrot must not react to.
 void hideSplashAfter(loading).then(() => usePet.setState({ ready: true }));
-loading.catch((error) =>
+loading.then(resumeDownloads).catch((error) =>
   toast.error("Não foi possível carregar seus dados", {
     description: String(error),
     duration: Infinity,

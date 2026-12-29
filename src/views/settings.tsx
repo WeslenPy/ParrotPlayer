@@ -1,14 +1,16 @@
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
-import { FolderOpen, FolderPlus, LoaderCircle, RefreshCw, RotateCcw, X } from "lucide-react";
+import { FolderOpen, FolderPlus, LoaderCircle, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { hasMotion } from "@/components/pet/phone-motion";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Chips, ViewHeader } from "@/components/view-header";
-import type { UpdateInterval } from "@/lib/backend";
+import type { Networks, UpdateInterval } from "@/lib/backend";
 import { hasResolver, isAndroid, isNative } from "@/lib/platform";
+import { countTracks, formatSize } from "@/lib/format";
 import { PROVIDERS } from "@/lib/providers";
 import { THEMES } from "@/lib/theme";
+import { useCache } from "@/stores/cache";
 import { useLibrary } from "@/stores/library";
 import { usePreferences } from "@/stores/preferences";
 import { useSettings } from "@/stores/settings";
@@ -187,8 +189,18 @@ function LocalMusic() {
   );
 }
 
+const NETWORKS: { value: Networks; label: string }[] = [
+  { value: "wifi", label: "Só Wi-Fi" },
+  { value: "mobile", label: "Só dados móveis" },
+  { value: "any", label: "Wi-Fi e dados móveis" },
+];
+
 function Playback() {
   const restoreQueue = usePreferences((s) => s.restoreQueue);
+  const keepStreams = usePreferences((s) => s.keepStreams);
+  const keepOn = usePreferences((s) => s.keepOn);
+  const kept = Object.values(useCache((s) => s.cached));
+  const size = kept.reduce((total, t) => total + t.size, 0);
   return (
     <Section title="Reprodução">
       <Toggle
@@ -197,6 +209,34 @@ function Playback() {
         checked={restoreQueue}
         onChange={(restoreQueue) => usePreferences.setState({ restoreQueue })}
       />
+      {isNative && (
+        <Toggle
+          title="Guardar o que você ouve"
+          description="Músicas online ouvidas por mais de 30 segundos ficam salvas e depois tocam sem usar internet. Na primeira vez, gasta mais dados."
+          checked={keepStreams}
+          onChange={(keepStreams) => usePreferences.setState({ keepStreams })}
+        />
+      )}
+      {isAndroid && keepStreams && (
+        <Row
+          title="Redes para guardar"
+          description="Em outra rede a música toca normalmente, mas não é salva."
+        >
+          <Chips
+            label="Redes para guardar"
+            value={keepOn}
+            options={NETWORKS}
+            onChange={(keepOn) => usePreferences.setState({ keepOn })}
+          />
+        </Row>
+      )}
+      {kept.length > 0 && (
+        <Row title="Músicas guardadas" description={`${countTracks(kept.length)}, ${formatSize(size)}`}>
+          <Button variant="ghost" onClick={() => void useCache.getState().clear()}>
+            <Trash2 /> Apagar todas
+          </Button>
+        </Row>
+      )}
     </Section>
   );
 }

@@ -23,6 +23,8 @@ interface CollectionPageProps {
   search?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
+  /** Between the header and the tracks, scrolling with them. */
+  before?: ReactNode;
   /** Shown when there are no tracks. */
   empty: ReactNode;
   /** Sliding a track to the left offers this. */
@@ -137,15 +139,24 @@ export function CollectionPage(props: CollectionPageProps) {
         >
           {props.toolbar}
         </ViewHeader>
-        {tracks.length ? <TrackList {...list} /> : props.empty}
+        {tracks.length || props.before ? (
+          <TrackList {...list} header={props.before} empty={props.empty} />
+        ) : (
+          props.empty
+        )}
       </>
     );
   }
   return (
     <TrackList
       {...list}
-      header={<Hero {...props} />}
-      empty={<div className="flex flex-1 flex-col pt-8">{props.empty}</div>}
+      header={
+        <>
+          <Hero {...props} />
+          {props.before}
+        </>
+      }
+      empty={props.empty && <div className="flex flex-1 flex-col pt-8">{props.empty}</div>}
     />
   );
 }

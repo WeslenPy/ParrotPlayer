@@ -1,3 +1,4 @@
+mod cache;
 mod downloads;
 mod library;
 mod m4a;
@@ -212,6 +213,9 @@ pub fn run() {
 
             let downloads = Downloads::open(&data_dir)?;
             downloads.allow_files(app.handle())?;
+            let cache = cache::Cache::open(&data_dir)?;
+            cache.allow_files(app.handle())?;
+            app.manage(cache);
             let settings = settings::Settings::open(&data_dir);
             #[cfg(desktop)]
             {
@@ -249,6 +253,10 @@ pub fn run() {
             downloads::download_track,
             downloads::cancel_download,
             downloads::remove_download,
+            cache::list_cached,
+            cache::cache_track,
+            cache::uncache_track,
+            cache::clear_cache,
             settings::get_settings,
             #[cfg(desktop)]
             settings::pick_download_dir,

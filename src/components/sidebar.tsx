@@ -5,7 +5,7 @@ import { CollectionArt } from "@/components/collection-art";
 import { ParrotIcon } from "@/components/pet/parrot-icon";
 import { HungerDot } from "@/components/pet/pet-button";
 import { Button } from "@/components/ui/button";
-import { countTracks } from "@/lib/format";
+import { countPending, countTracks } from "@/lib/format";
 import type { Track, View } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCollection } from "@/stores/collection";
@@ -79,6 +79,7 @@ export function Sidebar() {
   const playlists = useCollection((s) => s.playlists);
   const favorites = useCollection((s) => s.favorites);
   const downloads = useLibrary((s) => s.downloads);
+  const pending = useLibrary((s) => s.pending.length);
   const local = useLibrary((s) => s.tracks);
 
   return (
@@ -123,7 +124,7 @@ export function Sidebar() {
           <Collection
             view={{ name: "downloads" }}
             name="Downloads"
-            detail={countTracks(downloads.length)}
+            detail={[countTracks(downloads.length), pending && countPending(pending)].filter(Boolean).join(" · ")}
             tracks={downloads}
           />
           {playlists.map((p) => (

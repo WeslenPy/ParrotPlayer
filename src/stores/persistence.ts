@@ -1,8 +1,8 @@
 import { toast } from "sonner";
 import { backend } from "@/lib/backend";
-import type { Playlist, Track } from "@/lib/types";
+import type { PendingDownload, Playlist, Track } from "@/lib/types";
 import { useCollection } from "./collection";
-import { restoreHidden, useLibrary } from "./library";
+import { restoreHidden, restorePending, useLibrary } from "./library";
 import { careChanged, restoreCare, savedCare, useCare } from "./pet-care";
 import type { SavedCare } from "./pet-care";
 import { usePlayer } from "./player";
@@ -18,6 +18,8 @@ interface SavedState {
   pet?: SavedCare;
   /** Ids taken out of the library. Missing in older files. */
   hidden?: string[];
+  /** Downloads that did not finish. Missing in older files. */
+  pending?: PendingDownload[];
 }
 
 function snapshot(): SavedState {
@@ -30,6 +32,7 @@ function snapshot(): SavedState {
     player: { items, index, repeat, shuffled },
     pet: savedCare(),
     hidden: useLibrary.getState().hidden,
+    pending: useLibrary.getState().pending,
   };
 }
 
@@ -42,6 +45,7 @@ export async function initPersistence() {
     if (usePreferences.getState().restoreQueue) usePlayer.getState().restore(saved.player);
     if (saved.pet) restoreCare(saved.pet);
     if (saved.hidden) restoreHidden(saved.hidden);
+    if (saved.pending) restorePending(saved.pending);
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +61,7 @@ export async function initPersistence() {
   };
   useCollection.subscribe(schedule);
   useLibrary.subscribe((now, before) => {
-    if (now.hidden !== before.hidden) schedule();
+    if (now.hidden !== before.hidden || now.pending !== before.pending) schedule();
   });
   useCare.subscribe((now, before) => {
     if (careChanged(now, before)) schedule();

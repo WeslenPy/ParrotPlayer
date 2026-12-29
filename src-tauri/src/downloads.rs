@@ -1,4 +1,4 @@
-//! Offline copies: Audius tracks whose artists allow it, fetched directly, and
+//! Offline copies: Audius tracks, fetched directly from their public stream, and
 //! those of YouTube, YouTube Music and SoundCloud, fetched by yt-dlp.
 
 use std::{
@@ -27,7 +27,7 @@ use crate::{
     ytdlp::YtDlp,
 };
 
-const API: &str = "https://api.audius.co/v1/tracks";
+pub const AUDIUS_API: &str = "https://api.audius.co/v1/tracks";
 
 /// Enough for hours of audio on a slow connection.
 const YTDLP_TIMEOUT: Duration = Duration::from_secs(3 * 3600);
@@ -87,8 +87,6 @@ struct ApiTrack {
     tags: Option<String>,
     duration: f64,
     permalink: Option<String>,
-    #[serde(default)]
-    is_downloadable: bool,
     access: Option<ApiAccess>,
     artwork: Option<HashMap<String, serde_json::Value>>,
     user: ApiUser,
@@ -97,7 +95,7 @@ struct ApiTrack {
 #[derive(Deserialize)]
 struct ApiAccess {
     #[serde(default)]
-    download: bool,
+    stream: bool,
 }
 
 #[derive(Deserialize)]
@@ -187,10 +185,10 @@ impl Downloads {
         id: &str,
         key: &str,
     ) -> Result<DownloadedTrack, String> {
-        // Permission is checked against the server rather than trusting the UI.
+        // Paid tracks are refused. Checked against the server rather than trusting the UI.
         let track = self
             .client
-            .get(format!("{API}/{key}"))
+            .get(format!("{AUDIUS_API}/{key}"))
             .send()
             .await
             .and_then(|r| r.error_for_status())
@@ -199,13 +197,13 @@ impl Downloads {
             .await
             .map_err(describe)?
             .data;
-        if !track.is_downloadable || !track.access.is_some_and(|a| a.download) {
-            return Err("O artista não liberou o download desta faixa".into());
+        if !track.access.is_some_and(|a| a.stream) {
+            return Err("Esta faixa não é gratuita no Audius".into());
         }
 
         let mut response = self
             .client
-            .get(format!("{API}/{key}/stream"))
+            .get(format!("{AUDIUS_API}/{key}/stream"))
             .send()
             .await
             .and_then(|r| r.error_for_status())
@@ -276,12 +274,15 @@ impl Downloads {
         })
     }
 
-    async fn fetch_with_ytdlp(
+    /// Saves the audio of a track in `dir`, named after its id. Also returns what
+    /// yt-dlp tells about it.
+    pub async fn fetch_audio(
         &self,
         app: &AppHandle,
         id: &str,
-        details: Details,
-    ) -> Result<DownloadedTrack, String> {
+        duration: f64,
+        dir: &Path,
+    ) -> Result<(Saved, Value), String> {
         let (page, format) = locate_download(id).ok_or("Identificador de faixa inválido")?;
         let _slot = self
             .ytdlp_slots
@@ -319,23 +320,30 @@ impl Downloads {
         let ytdlp = app.state::<YtDlp>();
         tokio::select! {
             result = ytdlp.run(&args, YTDLP_TIMEOUT) => result.map(|_| ())?,
-            () = report_progress(app, id, &incoming.0, details.duration) => {}
+            () = report_progress(app, id, &incoming.0, duration) => {}
         }
 
         let audio = find_audio(&incoming.0).ok_or("O yt-dlp não encontrou o áudio")?;
         let info = read_info(&incoming.0).unwrap_or_default();
-        let dir = self.ready_dir().await?;
-        let name = id.replace(':', "-");
-        let saved = tauri::async_runtime::spawn_blocking({
-            let name = name.clone();
-            move || save_audio(&audio, &dir, &name)
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("Não foi possível salvar a faixa: {e}"))?;
+        let dir = dir.to_owned();
+        let name = file_stem(id);
+        let saved = tauri::async_runtime::spawn_blocking(move || save_audio(&audio, &dir, &name))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| format!("Não foi possível salvar a faixa: {e}"))?;
+        Ok((saved, info))
+    }
 
+    async fn fetch_with_ytdlp(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        details: Details,
+    ) -> Result<DownloadedTrack, String> {
+        let dir = self.ready_dir().await?;
+        let (saved, info) = self.fetch_audio(app, id, details.duration, &dir).await?;
         let cover_path = match &details.artwork {
-            Some(url) if url.starts_with("https://") => self.fetch_cover(url, &name).await,
+            Some(url) if url.starts_with("https://") => self.fetch_cover(url, &file_stem(id)).await,
             _ => None,
         };
         let (source, _) = id.split_once(':').unwrap_or_default();
@@ -370,7 +378,7 @@ impl Downloads {
 
 /// Unfinished file or folder, deleted at the end, also when the download is
 /// cancelled. After a success there may be nothing left to delete.
-struct Temporary(PathBuf);
+pub struct Temporary(pub PathBuf);
 
 impl Temporary {
     fn delete(path: &Path) -> bool {
@@ -465,7 +473,7 @@ fn find_audio(folder: &Path) -> Option<PathBuf> {
     })
 }
 
-struct Saved {
+pub struct Saved {
     path: PathBuf,
     /// Known when the audio had to be repacked.
     duration: Option<f64>,
@@ -502,8 +510,13 @@ pub fn describe(error: reqwest::Error) -> String {
     }
 }
 
+/// Name of the files of a track, without extension.
+pub fn file_stem(id: &str) -> String {
+    id.replace(':', "-")
+}
+
 /// Extracts the Audius key, which also becomes a file name.
-fn audius_key(id: &str) -> Result<&str, String> {
+pub fn audius_key(id: &str) -> Result<&str, String> {
     id.strip_prefix("audius:")
         .filter(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric()))
         .ok_or_else(|| "Identificador de faixa inválido".into())

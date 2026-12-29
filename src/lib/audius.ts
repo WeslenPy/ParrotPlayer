@@ -24,9 +24,8 @@ interface ApiTrack {
   /** Separated by commas. */
   tags?: string | null;
   permalink?: string;
-  is_downloadable?: boolean;
   is_stream_gated?: boolean;
-  access?: { stream?: boolean; download?: boolean };
+  access?: { stream?: boolean };
   artwork?: Record<string, unknown> | null;
   user: { name: string };
 }
@@ -41,7 +40,6 @@ export function toTrack(t: ApiTrack): Track {
     duration: t.duration,
     genre: [t.genre, t.tags].filter(Boolean).join(", "),
     artwork: typeof artwork === "string" ? artwork : null,
-    downloadable: Boolean(t.is_downloadable && t.access?.download),
     permalink: t.permalink,
   };
 }

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { Networks } from "@/lib/backend";
 import type { Provider } from "@/lib/providers";
 
 export type Theme = "dark" | "light";
@@ -11,6 +12,10 @@ interface Preferences {
   provider: Provider;
   /** Brings back the queue of the previous session. */
   restoreQueue: boolean;
+  /** Keeps the online tracks that were played, to not stream them again. */
+  keepStreams: boolean;
+  /** Where it may do so. Only phones have the choice. */
+  keepOn: Networks;
   /** Looks for new and changed files when the app opens. */
   rescanOnStart: boolean;
   /** Shows the parrot that reacts to what happens in the app. */
@@ -30,6 +35,8 @@ export const usePreferences = create<Preferences>()(
       theme: "dark",
       provider: "audius",
       restoreQueue: true,
+      keepStreams: true,
+      keepOn: "wifi",
       rescanOnStart: true,
       pet: true,
       petWanders: true,

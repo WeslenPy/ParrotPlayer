@@ -21,6 +21,16 @@ interface Stream {
   tags: string;
 }
 
+/** Where online music may be kept on Android. */
+export type Networks = "any" | "wifi" | "mobile";
+
+/** Audio kept after being streamed. */
+export interface CachedTrack {
+  id: string;
+  path: string;
+  size: number;
+}
+
 /** Settings the backend depends on. */
 export interface Settings {
   downloadDir: string;
@@ -56,6 +66,13 @@ export const backend = {
     listen<{ id: string; received: number; total: number | null }>("download-progress", (e) =>
       handler(e.payload),
     ),
+
+  listCached: () => invoke<CachedTrack[]>("list_cached"),
+  cacheTrack: ({ id, duration }: Track, networks: Networks) =>
+    invoke<CachedTrack>("cache_track", { id, duration, networks }),
+  uncacheTrack: (id: string) => invoke<void>("uncache_track", { id }),
+  /** Returns what could not be deleted. */
+  clearCache: () => invoke<CachedTrack[]>("clear_cache"),
 
   searchProvider: (provider: ResolvedSource, query: string) =>
     invoke<Track[]>("search_provider", { provider, query }),

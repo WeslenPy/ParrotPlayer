@@ -12,6 +12,7 @@ import { useCompact } from "@/hooks/use-compact";
 import { formatTime } from "@/lib/format";
 import type { Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useCache } from "@/stores/cache";
 import { useLibrary } from "@/stores/library";
 import { useOnline } from "@/stores/online";
 import { currentTrack, isPlayable, usePlayer } from "@/stores/player";
@@ -34,9 +35,10 @@ interface RowProps {
 function useRow(track: Track, onPlay: () => void) {
   const current = usePlayer((s) => currentTrack(s)?.id === track.id);
   const playing = usePlayer((s) => s.playing && currentTrack(s)?.id === track.id);
-  // Availability depends on both stores.
+  // Availability depends on these stores.
   useOnline((s) => s.online);
   useLibrary((s) => track.id in s.downloadsById);
+  useCache((s) => track.id in s.cached);
   const playable = isPlayable(track);
   const activate = () => (current ? usePlayer.getState().toggle() : onPlay());
   return { current, playing, playable, activate };

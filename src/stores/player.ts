@@ -10,6 +10,7 @@ import { needsResolving } from "@/lib/providers";
 import * as q from "@/lib/queue";
 import type { Queue, Repeat } from "@/lib/queue";
 import type { Track } from "@/lib/types";
+import { useCache } from "./cache";
 import { useLibrary } from "./library";
 import { useOnline } from "./online";
 
@@ -18,6 +19,8 @@ const POSITION_KEY = "parrotplayer.position";
 const MAX_FAILURES = 3;
 /** Some stations accept the connection and never send audio. */
 const RADIO_TIMEOUT = 20_000;
+/** Seconds played before a track is worth keeping on disk. */
+const KEEP_AFTER = 30;
 /** Skipping quickly through the queue must not start one lookup per track. */
 const RESOLVE_DELAY = 200;
 
@@ -60,6 +63,8 @@ function resolveSource(track: Track): Source | "resolve" | null {
   if (track.source === "local") return track.path ? { path: track.path } : null;
   const saved = useLibrary.getState().downloadsById[track.id];
   if (saved) return { path: saved.path };
+  const cached = useCache.getState().cached[track.id];
+  if (cached) return { path: cached.path };
   if (!useOnline.getState().online) return null;
   if (needsResolving(track)) return hasResolver ? "resolve" : null;
   const url = track.source === "audius" ? streamUrl(track) : track.streamUrl;
@@ -82,6 +87,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
   let pendingKey: string | null = null;
   /** Entry already given a second chance with a new address. */
   let retriedKey: string | null = null;
+  /** Entry already considered for the cache. */
+  let keptKey: string | null = null;
   let announced = "";
   let failuresInRow = 0;
   let radioTimer: ReturnType<typeof setTimeout> | undefined;
@@ -98,6 +105,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     onPosition(position) {
       if (Math.floor(position / 2) !== Math.floor(get().position / 2)) savePosition(position);
       set({ position });
+      keepPlayed(position);
     },
     onEnded: () => advance(true),
     onError: recover,
@@ -115,10 +123,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
     localStorage.setItem(POSITION_KEY, String(position));
   }
 
+  /** Not at the start, so that what is skipped does not use data and space. */
+  function keepPlayed(position: number) {
+    const track = currentTrack(get());
+    if (!track || !loadedKey || keptKey === loadedKey) return;
+    if (position < Math.min(KEEP_AFTER, track.duration / 2)) return;
+    keptKey = loadedKey;
+    void useCache.getState().keep(track);
+  }
+
   /** Bookkeeping for an entry that starts playing, whoever started it. */
   function begin(index: number, startAt: number) {
     const { key, track } = get().items[index];
     loadedKey = key;
+    keptKey = null;
     clearTimeout(radioTimer);
     if (track.source === "radio") radioTimer = setTimeout(fail, RADIO_TIMEOUT);
     savePosition(startAt);
@@ -188,15 +206,21 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
   }
 
-  /** Looked up addresses expire, so a failure earns one try with a new one. */
+  /**
+   * Looked up addresses expire, and a kept file may be damaged or gone, so a
+   * failure earns one try with a new source.
+   */
   function recover() {
     const { items, index, position } = get();
     const item = items[index];
-    if (
+    const { cached, forget } = useCache.getState();
+    const kept = !!item && item.track.id in cached;
+    const again =
       item?.key === loadedKey &&
       loadedKey !== retriedKey &&
-      resolveSource(item.track) === "resolve"
-    ) {
+      (kept || item.track.source === "audius" || resolveSource(item.track) === "resolve");
+    if (again) {
+      if (kept) forget(item.track.id);
       retriedKey = loadedKey;
       load(index, position, true);
     } else {
@@ -284,6 +308,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     useLibrary.subscribe((now, before) => {
       if (now.downloadsById !== before.downloadsById) announceNext();
     });
+    useCache.subscribe(announceNext);
   });
 
   const storedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? "0.8");

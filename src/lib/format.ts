@@ -25,3 +25,6 @@ export function normalize(text: string): string {
 export function countTracks(count: number): string {
   return `${count.toLocaleString("pt-BR")} ${count === 1 ? "faixa" : "faixas"}`;
 }
+
+export const countPending = (count: number) =>
+  `${count.toLocaleString("pt-BR")} ${count === 1 ? "pendente" : "pendentes"}`;

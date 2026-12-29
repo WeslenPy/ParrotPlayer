@@ -22,13 +22,19 @@ export interface Track {
   path?: string | null;
   /** Radio stream address. */
   streamUrl?: string;
-  downloadable?: boolean;
   permalink?: string | null;
 }
 
 export interface DownloadedTrack extends Track {
   path: string;
   size: number;
+}
+
+/** Asked for and not on disk yet. */
+export interface PendingDownload {
+  track: Track;
+  /** Why the last attempt failed. */
+  error?: string;
 }
 
 export interface Playlist {

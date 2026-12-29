@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -268,6 +270,19 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
       )
     )
     invoke.resolve()
+  }
+
+  /** Mobile data comes first, since a VPN may report what it runs over as well. */
+  @Command
+  fun network(invoke: Invoke) {
+    val manager = activity.getSystemService(ConnectivityManager::class.java)
+    val active = manager.getNetworkCapabilities(manager.activeNetwork)
+    val kind = when {
+      active == null -> "none"
+      active.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+      else -> "wifi"
+    }
+    invoke.resolve(JSObject().put("kind", kind))
   }
 
   private fun hasAudioAccess() = getPermissionState(audioPermission) == PermissionState.GRANTED

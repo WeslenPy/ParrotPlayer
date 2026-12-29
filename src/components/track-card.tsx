@@ -5,6 +5,7 @@ import { Cover } from "@/components/cover";
 import { Button } from "@/components/ui/button";
 import type { Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useCache } from "@/stores/cache";
 import { useOnline } from "@/stores/online";
 import { currentTrack, isPlayable, usePlayer } from "@/stores/player";
 
@@ -13,6 +14,7 @@ export function TrackCard({ tracks, index }: { tracks: Track[]; index: number })
   const current = usePlayer((s) => currentTrack(s)?.id === track.id);
   const playing = usePlayer((s) => s.playing && currentTrack(s)?.id === track.id);
   useOnline((s) => s.online);
+  useCache((s) => track.id in s.cached);
   const playable = isPlayable(track);
   const { toggle, playList } = usePlayer.getState();
   return (
