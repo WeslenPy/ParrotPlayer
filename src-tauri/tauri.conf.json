@@ -41,8 +41,20 @@
       "icons/icon.ico"
     ],
     "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller",
+        "silent": true
+      },
       "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer/header.bmp",
+        "sidebarImage": "icons/installer/sidebar.bmp",
         "installerHooks": "installer.nsh"
+      },
+      "wix": {
+        "bannerPath": "icons/installer/banner.bmp",
+        "dialogImagePath": "icons/installer/dialog.bmp"
       }
     }
   },

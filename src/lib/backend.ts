@@ -107,6 +107,8 @@ export const backend = {
   checkAppUpdate: () => invoke<AppUpdate>("check_app_update"),
   /** Usually ends the app. Returns if the user gives up. */
   installAppUpdate: () => invoke<void>("install_app_update"),
+  /** Why an installation that closed the app failed, only once. */
+  takeUpdateFailure: () => invoke<string | null>("take_update_failure"),
   setAppUpdates: (automatic: boolean) => invoke<AppUpdate>("set_app_updates", { automatic }),
   onAppUpdate: (handler: (update: AppUpdate) => void) =>
     listen<AppUpdate>("app-update", (e) => handler(e.payload)),

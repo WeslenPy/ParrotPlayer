@@ -186,6 +186,30 @@ jobs:
           --config "$RUNNER_TEMP/version.json"
           -- --locked
 
+      # The installers above bring the WebView2 installer, which makes them over 100 MB
+      # larger. Installed apps update themselves with these, which leave it out.
+      - name: Bundle Windows updates
+        if: runner.os == 'Windows' && needs.version.outputs.release == 'true'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          bundle=src-tauri/target/release/bundle
+          mkdir complete
+          mv $bundle/nsis/*.exe $bundle/msi/*.msi complete/
+          rm $bundle/nsis/*.sig $bundle/msi/*.sig
+          pnpm tauri bundle --bundles ${{ matrix.bundles }} \
+            --config "$RUNNER_TEMP/version.json" \
+            --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"skip","silent":null}}}}'
+          for kind in nsis:exe msi:msi; do
+            folder=$bundle/${kind%:*} extension=${kind#*:}
+            mv $folder/*.$extension "$folder/ParrotPlayer_${VERSION}_x64-update.$extension"
+            mv $folder/*.$extension.sig "$folder/ParrotPlayer_${VERSION}_x64-update.$extension.sig"
+          done
+          mv complete/*.exe $bundle/nsis/
+          mv complete/*.msi $bundle/msi/
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:

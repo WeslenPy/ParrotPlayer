@@ -8,6 +8,8 @@ import { saveForRestart, saveNow } from "./persistence";
 
 /** Last version the user was told about, so that each is announced only once. */
 const TOLD_KEY = "parrotplayer.update";
+/** How often to save the position while Windows asks for permission, in ms. */
+const SAVE_EVERY = 2000;
 
 interface UpdatesState {
   /** Null until loaded, and always in the browser. */
@@ -52,6 +54,8 @@ export const useUpdates = create<UpdatesState>((set, get) => {
       if (!isNative) return;
       await backend.onAppUpdate(receive);
       receive(await backend.getAppUpdate());
+      const failure = await backend.takeUpdateFailure();
+      if (failure) notify.bad({ pose: "failed", title: "Não foi possível atualizar", description: failure });
     },
 
     async check() {
@@ -69,13 +73,17 @@ export const useUpdates = create<UpdatesState>((set, get) => {
     async install() {
       if (get().installing) return;
       set({ installing: true });
+      let saving: ReturnType<typeof setInterval> | undefined;
       try {
         await saveForRestart();
+        // The music goes on until the user answers.
+        saving = setInterval(() => void saveForRestart().catch(() => {}), SAVE_EVERY);
         // From here on the app usually ends.
         await backend.installAppUpdate();
       } catch (error) {
         notify.bad({ pose: "failed", title: "Não foi possível atualizar", description: String(error) });
       }
+      clearInterval(saving);
       // Still here: the user gave up, or it failed.
       set({ installing: false });
       await saveNow().catch(() => {});

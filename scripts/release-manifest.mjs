@@ -12,8 +12,9 @@ import { pathToFileURL } from "node:url";
 const RELEASES = "https://github.com/WeslenPy/ParrotPlayer/releases/download";
 
 const DESKTOP = {
-  "windows-x86_64-nsis": "_x64-setup.exe",
-  "windows-x86_64-msi": ".msi",
+  // without WebView2, which who updates already has
+  "windows-x86_64-nsis": "-update.exe",
+  "windows-x86_64-msi": "-update.msi",
   "linux-x86_64-appimage": ".AppImage",
   "linux-x86_64-deb": ".deb",
   "linux-x86_64-rpm": ".rpm",

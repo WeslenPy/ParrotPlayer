@@ -24,6 +24,8 @@ mod android;
 mod apk;
 #[cfg(desktop)]
 mod desktop;
+#[cfg(windows)]
+mod msi;
 
 #[cfg(target_os = "android")]
 use android as system;
@@ -31,6 +33,8 @@ use android as system;
 pub use android::{init, set_downloading};
 #[cfg(desktop)]
 use desktop as system;
+#[cfg(windows)]
+pub use msi::finish;
 
 /// Leaves the network alone while the app opens.
 const START_DELAY: Duration = Duration::from_secs(30);
@@ -41,6 +45,10 @@ const TICK: Duration = Duration::from_secs(600);
 /// Seconds between two checks, and between two attempts that failed.
 const INTERVAL: u64 = 24 * 3600;
 const RETRY: u64 = 3600;
+
+/// Written in the folder of the packages when an installation fails after the
+/// app was closed for it.
+const FAILURE: &str = "failure.txt";
 
 /// Where the files of the releases are, whatever the version.
 #[cfg(target_os = "android")]
@@ -292,6 +300,15 @@ pub async fn set_app_updates(
     app.state::<Settings>().set_app_updates(automatic)?;
     system::offer(&app, &updates.store).await;
     Ok(updates.snapshot(&app))
+}
+
+/// Why the last installation failed, told only once.
+#[tauri::command]
+pub fn take_update_failure(updates: State<'_, Updates>) -> Option<String> {
+    let path = updates.store.dir.join(FAILURE);
+    let failure = fs::read_to_string(&path).ok()?;
+    let _ = fs::remove_file(path);
+    Some(failure)
 }
 
 #[cfg(test)]

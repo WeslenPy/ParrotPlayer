@@ -55,6 +55,10 @@ Use sempre o mesmo keystore: o Android recusa atualizações com outra assinatur
 
 O aplicativo procura uma versão nova ao abrir e uma vez por dia, e a baixa enquanto é usado. No computador, só instala quando o usuário pede; depois reabre na mesma faixa e posição. No Android, baixa no Wi-Fi e, depois que o usuário permite na primeira vez, instala sozinho após 5 minutos fora da tela sem tocar nem baixar nada (Android 12 ou mais novo; nos anteriores, pede um toque).
 
+No MSI, que instala para todos os usuários, o Windows pede permissão com o aplicativo ainda aberto e tocando. Se ela for recusada, nada muda; se for aceita, o aplicativo fecha e reabre no fim, mesmo que a instalação falhe (`src-tauri/src/updates/msi.rs`).
+
+Os instaladores de Windows (`…-setup.exe` e `….msi`) trazem o WebView2 completo e funcionam sem internet, por isso passam de 300 MB. A release tem também os `…-update.exe` e `…-update.msi`, de uns 30 MB e sem o WebView2, que só servem para o aplicativo se atualizar. Na primeira compilação local, o Tauri baixa o WebView2 (cerca de 300 MB). As imagens das telas de instalação ficam em `src-tauri/icons/installer`.
+
 A release inclui `latest.json` (computador) e `android.json`, que os aplicativos instalados leem. Os instaladores de Windows e Linux são assinados com uma chave própria, diferente do keystore. Para criá-la, uma única vez:
 
 ```sh

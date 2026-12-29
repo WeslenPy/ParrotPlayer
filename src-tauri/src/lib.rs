@@ -184,6 +184,10 @@ async fn save_state(library: State<'_, Library>, state: serde_json::Value) -> Re
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    if updates::finish() {
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder
@@ -282,6 +286,7 @@ pub fn run() {
             updates::check_app_update,
             updates::install_app_update,
             updates::set_app_updates,
+            updates::take_update_failure,
             providers::search_provider,
             providers::resolve_stream,
         ])

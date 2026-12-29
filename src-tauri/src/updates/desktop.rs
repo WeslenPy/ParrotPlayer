@@ -69,10 +69,30 @@ pub async fn stored(app: &AppHandle, store: &Store) -> Option<String> {
 /// Only the user decides when to install on a computer.
 pub async fn offer(_app: &AppHandle, _store: &Store) {}
 
+#[cfg(windows)]
+fn is_msi() -> bool {
+    use tauri::utils::{config::BundleType, platform::bundle_type};
+    bundle_type() == Some(BundleType::Msi)
+}
+
 /// Windows ends the app here and the installer opens it again.
 pub async fn install(app: &AppHandle, store: &Store) -> Result<(), String> {
     let (update, bytes) =
         restore(app, store).ok_or("O pacote baixado não está mais disponível. Procure de novo.")?;
+    #[cfg(windows)]
+    if is_msi() {
+        let (app, dir) = (app.clone(), store.dir.clone());
+        return tauri::async_runtime::spawn_blocking(move || {
+            let verify = |bytes: &[u8]| update.verify(bytes).map_err(explain);
+            super::msi::install(&dir, &update.version, &bytes, verify, || {
+                super::msi::stop_ytdlp();
+                app.cleanup_before_exit();
+                std::process::exit(0);
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await
         .map_err(|e| e.to_string())?

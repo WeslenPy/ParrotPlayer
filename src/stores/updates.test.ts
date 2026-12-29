@@ -5,6 +5,7 @@ const backend = vi.hoisted(() => ({
   onAppUpdate: vi.fn(),
   getAppUpdate: vi.fn(),
   installAppUpdate: vi.fn(),
+  takeUpdateFailure: vi.fn(),
 }));
 const notify = vi.hoisted(() => ({ good: vi.fn(), bad: vi.fn() }));
 const persistence = vi.hoisted(() => ({ saveForRestart: vi.fn(), saveNow: vi.fn() }));
@@ -58,4 +59,26 @@ test("does not install when the session could not be saved", async () => {
   persistence.saveForRestart.mockRejectedValue("disk full");
   await useUpdates.getState().install();
   expect(backend.installAppUpdate).not.toHaveBeenCalled();
+});
+
+test("keeps the position while the user decides, and stops after a refusal", async () => {
+  vi.useFakeTimers();
+  let refuse = () => {};
+  backend.installAppUpdate.mockReturnValue(new Promise<void>((resolve) => (refuse = resolve)));
+  const done = useUpdates.getState().install();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(persistence.saveForRestart).toHaveBeenCalledTimes(3);
+  refuse();
+  await done;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(persistence.saveForRestart).toHaveBeenCalledTimes(3);
+  expect(notify.bad).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+test("tells why the last installation failed", async () => {
+  backend.getAppUpdate.mockResolvedValue(ready("1.1.0"));
+  backend.takeUpdateFailure.mockResolvedValue("1603");
+  await useUpdates.getState().init();
+  expect(notify.bad).toHaveBeenCalledWith(expect.objectContaining({ description: "1603" }));
 });
