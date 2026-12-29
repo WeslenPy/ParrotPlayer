@@ -23,6 +23,7 @@
 .pet,
 .pet-stage,
 .pet-toast,
+.pet-cameo,
 .pet-thumb {
   --pet-ms: 1000ms;
   --pet-beat: 500ms;
@@ -63,7 +64,13 @@
   height: 75px;
   translate: -50%;
 }
-.pet-toast * {
+/* Inside a dialog. */
+.pet-cameo {
+  height: 100%;
+  scale: 1.25;
+  transform-origin: 50% 98%;
+}
+:is(.pet-toast, .pet-cameo) * {
   pointer-events: none;
 }
 

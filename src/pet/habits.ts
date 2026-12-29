@@ -264,6 +264,13 @@ const STYLES: Record<Style, Look> = {
   calm: { body: "sway", head: "tilt-beat", eyes: "closed", beat: 850 },
 };
 
+/** How it dances to a style when nothing plays. */
+export const danceTo = (style: Style): Look => ({
+  ...STYLES[style],
+  beak: "sing",
+  props: [STYLES[style].props, "notes"].filter(Boolean).join(" "),
+});
+
 /** Without a known style each track has its own dance, always the same. */
 export function danceOf(trackId: string): number {
   let hash = 0;

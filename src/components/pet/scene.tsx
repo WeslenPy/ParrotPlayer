@@ -52,7 +52,7 @@ export function Scene(props: { sick?: boolean; night?: boolean; bird?: ReactNode
           <Tree x={1080} scale={0.8} />
           <Tree x={110} scale={1.1} />
           <path className="scene-near" d="M0 540c200-50 420 0 620-20s380-20 580 0v80H0z" />
-          <path className="scene-grass" d="M0 572l30-16 14 14 26-20 20 18 40-14 30 14 34-18 26 18 44-14 30 12 36-18 24 18 46-12 30 12 34-18 28 18 44-14 30 14 38-18 24 18 44-12 32 12 34-18 26 18 46-14 28 14 36-18 26 18 44-12 32 12 34-18 26 16 40-12V600H0z" />
+          <path className="scene-grass" d="M0 572l30-16 14 14 26-20 20 18 40-14 30 14 34-18 26 18 44-14 30 12 36-18 24 18 46-12 30 12 34-18 28 18 44-14 30 14 38-18 24 18 44-12 32 12 34-18 26 18 46-14 28 14 36-18 26 18 44-12 32 12 34-18 26 16 40-12 28 16 36-18 24 16 44-14 30 16 36-18V600H0z" />
         </svg>
       </div>
       <div className="pet-branch absolute right-[calc(50%-8.5rem)] bottom-[21%] left-0 h-5 compact:right-[calc(50%-6.5rem)] rail:right-[calc(38%-5.5rem)] compact:h-4" aria-hidden>
