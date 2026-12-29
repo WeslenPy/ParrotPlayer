@@ -1,5 +1,5 @@
-import { toast } from "sonner";
 import { backend } from "@/lib/backend";
+import { notify } from "@/lib/notify";
 import type { PendingDownload, Playlist, Track } from "@/lib/types";
 import { useCollection } from "./collection";
 import { restoreHidden, restorePending, useLibrary } from "./library";
@@ -55,7 +55,7 @@ export async function initPersistence() {
       backend
         .saveState(snapshot())
         .catch((error) =>
-          toast.error("Não foi possível salvar seus dados", { description: String(error) }),
+          notify.bad({ pose: "failed", title: "Não foi possível salvar seus dados", description: String(error) }),
         );
     }, 400);
   };

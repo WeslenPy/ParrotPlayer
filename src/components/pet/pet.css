@@ -22,6 +22,7 @@
 
 .pet,
 .pet-stage,
+.pet-toast,
 .pet-thumb {
   --pet-ms: 1000ms;
   --pet-beat: 500ms;
@@ -51,6 +52,19 @@
     width: 64px;
     height: 80px;
   }
+}
+
+/* Brings the notifications. Its feet are on the floor of a tile that it outgrows. */
+.pet-toast {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 60px;
+  height: 75px;
+  translate: -50%;
+}
+.pet-toast * {
+  pointer-events: none;
 }
 
 /* A still picture of it, wearing something of the wardrobe. */

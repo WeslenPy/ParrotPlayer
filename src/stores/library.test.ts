@@ -3,6 +3,7 @@ import type { DownloadedTrack, Track } from "@/lib/types";
 
 const backend = vi.hoisted(() => ({ downloadTrack: vi.fn(), cancelDownload: vi.fn() }));
 vi.mock("@/lib/backend", () => ({ backend }));
+vi.mock("@/lib/notify", () => ({ notify: { bad: vi.fn(), info: vi.fn() }, notifyDelivered: vi.fn(), notifyDownloading: vi.fn() }));
 vi.mock("@/lib/platform", () => ({ isNative: true, isAndroid: false }));
 vi.mock("./preferences", () => ({ usePreferences: {} }));
 

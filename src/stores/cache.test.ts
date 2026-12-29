@@ -8,6 +8,7 @@ const backend = vi.hoisted(() => ({
 }));
 const preferences = vi.hoisted(() => ({ keepStreams: true, keepOn: "wifi" }));
 vi.mock("@/lib/backend", () => ({ backend }));
+vi.mock("@/lib/notify", () => ({ notify: { bad: vi.fn(), info: vi.fn() }, notifyDelivered: vi.fn(), notifyDownloading: vi.fn() }));
 vi.mock("@/lib/platform", () => ({ isNative: true, isAndroid: true }));
 vi.mock("./preferences", () => ({ usePreferences: { getState: () => preferences } }));
 

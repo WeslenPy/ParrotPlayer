@@ -1,7 +1,7 @@
-import { toast } from "sonner";
 import { create } from "zustand";
 import { backend } from "@/lib/backend";
 import type { Settings, UpdateInterval } from "@/lib/backend";
+import { notify } from "@/lib/notify";
 
 interface SettingsState {
   /** Null until loaded. */
@@ -20,7 +20,7 @@ export const useSettings = create<SettingsState>((set) => {
       const settings = await action();
       if (settings) set({ settings });
     } catch (error) {
-      toast.error(failure, { description: String(error) });
+      notify.bad({ pose: "failed", title: failure, description: String(error) });
     }
   }
   const change = "Não foi possível alterar a configuração";

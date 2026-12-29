@@ -1,10 +1,10 @@
-import { toast } from "sonner";
 import { create } from "zustand";
 import { streamUrl } from "@/lib/audius";
 import { createAndroidEngine } from "@/engine/android";
 import type { Media, Source } from "@/engine/types";
 import { createWebEngine } from "@/engine/web";
 import { backend } from "@/lib/backend";
+import { notify } from "@/lib/notify";
 import { hasResolver, isAndroid } from "@/lib/platform";
 import { needsResolving } from "@/lib/providers";
 import * as q from "@/lib/queue";
@@ -160,7 +160,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ index, position: startAt, duration: item.track.duration });
       set((s) => ({ failures: s.failures + 1 }));
       unload();
-      toast.error("Faixa indisponível offline", { description: item.track.title });
+      notify.bad({
+        pose: "offline",
+        title: "Faixa indisponível offline",
+        description: item.track.title,
+        track: item.track,
+      });
       return;
     }
     if (source === "resolve") {
@@ -283,10 +288,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
     failuresInRow++;
     set((s) => ({ failures: s.failures + 1 }));
     unload();
-    toast.error(
-      track?.source === "radio" ? "Rádio fora do ar" : "Não foi possível tocar esta faixa",
-      { description: [track?.title, reason].filter(Boolean).join(": ") },
-    );
+    const radio = track?.source === "radio";
+    notify.bad({
+      pose: radio ? "offline" : "failed",
+      title: radio ? "Rádio fora do ar" : "Não foi possível tocar esta faixa",
+      description: [track?.title, reason].filter(Boolean).join(": "),
+      track,
+    });
     // Move on, but do not race through a queue in which nothing plays.
     if (track?.source !== "radio" && failuresInRow < MAX_FAILURES && get().repeat !== "one") {
       advance(false);

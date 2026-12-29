@@ -1,7 +1,7 @@
-import { toast } from "sonner";
 import { create } from "zustand";
 import { backend } from "@/lib/backend";
 import type { CachedTrack } from "@/lib/backend";
+import { notify } from "@/lib/notify";
 import { isAndroid, isNative } from "@/lib/platform";
 import { canDownload } from "@/lib/providers";
 import type { Track } from "@/lib/types";
@@ -53,9 +53,9 @@ export const useCache = create<CacheState>((set, get) => ({
     try {
       const left = await backend.clearCache();
       set({ cached: byId(left) });
-      if (left.length) toast.error("Algumas músicas guardadas estão em uso e não foram apagadas");
+      if (left.length) notify.info({ pose: "swept", title: "Algumas músicas guardadas estão em uso e não foram apagadas" });
     } catch (error) {
-      toast.error("Não foi possível apagar as músicas guardadas", { description: String(error) });
+      notify.bad({ pose: "failed", title: "Não foi possível apagar as músicas guardadas", description: String(error) });
     }
   },
 }));

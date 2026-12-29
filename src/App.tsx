@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { toast } from "sonner";
 import { BottomNav } from "@/components/bottom-nav";
 import { MiniPlayer } from "@/components/mini-player";
 import { NowPlaying } from "@/components/now-playing";
@@ -15,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { useBackButton } from "@/hooks/use-back-button";
 import { useCompact } from "@/hooks/use-compact";
 import { useMediaControls } from "@/hooks/use-media-controls";
+import { notify } from "@/lib/notify";
 import { hideSplashAfter } from "@/lib/splash";
 import { cn } from "@/lib/utils";
 import { useCache } from "@/stores/cache";
@@ -43,7 +43,9 @@ const loading = Promise.all([
 // Later than the restored session, which the parrot must not react to.
 void hideSplashAfter(loading).then(() => usePet.setState({ ready: true }));
 loading.then(resumeDownloads).catch((error) =>
-  toast.error("Não foi possível carregar seus dados", {
+  notify.bad({
+    pose: "failed",
+    title: "Não foi possível carregar seus dados",
     description: String(error),
     duration: Infinity,
   }),

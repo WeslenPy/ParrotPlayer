@@ -9,9 +9,9 @@ import {
   Trash2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { toast } from "sonner";
 import { openExternal } from "@/lib/backend";
 import { countTracks } from "@/lib/format";
+import { notify } from "@/lib/notify";
 import { canDownload, trackPage } from "@/lib/providers";
 import type { Playlist, Track } from "@/lib/types";
 import { useCollection } from "@/stores/collection";
@@ -27,14 +27,21 @@ export interface TrackAction {
 
 export function addToPlaylist(playlist: Playlist, track: Track) {
   const added = useCollection.getState().addToPlaylist(playlist.id, track);
-  toast(added ? `Adicionada a “${playlist.name}”` : `Já está em “${playlist.name}”`);
+  notify[added ? "good" : "info"]({
+    pose: added ? "playlist-added" : "view",
+    title: added ? `Guardada em “${playlist.name}”` : `Já está em “${playlist.name}”`,
+    description: track.title,
+    track,
+  });
 }
 
 /** Takes tracks out of the library, not off the disk, and offers to undo it. */
 export function hideFromLibrary(tracks: Track[]) {
   const ids = tracks.map((t) => t.id);
   useLibrary.getState().hide(ids);
-  toast(tracks.length === 1 ? "Ocultada da biblioteca" : `${countTracks(tracks.length)} fora da biblioteca`, {
+  notify.info({
+    pose: "swept",
+    title: tracks.length === 1 ? "Ocultada da biblioteca" : `${countTracks(tracks.length)} fora da biblioteca`,
     description: tracks.length === 1 ? tracks[0].title : "Os arquivos continuam no aparelho.",
     action: { label: "Desfazer", onClick: () => useLibrary.getState().unhide(ids) },
   });

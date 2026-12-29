@@ -1,7 +1,7 @@
-import { toast } from "sonner";
 import { create } from "zustand";
 import { backend } from "@/lib/backend";
 import type { LibrarySnapshot } from "@/lib/backend";
+import { notify, notifyDelivered, notifyDownloading } from "@/lib/notify";
 import { isAndroid, isNative } from "@/lib/platform";
 import type { DownloadedTrack, PendingDownload, Track } from "@/lib/types";
 import { usePreferences } from "./preferences";
@@ -74,7 +74,7 @@ export function resumeDownloads() {
 export const useLibrary = create<LibraryState>((set, get) => {
   async function scan(action: () => Promise<LibrarySnapshot | null>) {
     if (!isNative) {
-      toast.info("Pastas locais só funcionam no aplicativo");
+      notify.info({ pose: "view-settings", title: "Pastas locais só funcionam no aplicativo" });
       return;
     }
     if (get().scanning) return;
@@ -83,7 +83,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const snapshot = await action();
       if (snapshot) set((s) => ({ ...snapshot, ...withHidden(snapshot.tracks, s.hidden) }));
     } catch (error) {
-      toast.error("Não foi possível ler a biblioteca", { description: String(error) });
+      notify.bad({ pose: "failed", title: "Não foi possível ler a biblioteca", description: String(error) });
     } finally {
       set({ scanning: false });
     }
@@ -136,7 +136,9 @@ export const useLibrary = create<LibraryState>((set, get) => {
         const snapshot = await backend.addMusic();
         // Android stops asking after two refusals; only the settings help then.
         if (!snapshot && isAndroid) {
-          toast.error("Sem acesso às músicas do aparelho", {
+          notify.bad({
+            pose: "beg",
+            title: "Sem acesso às músicas do aparelho",
             action: { label: "Configurações", onClick: () => void backend.openAppSettings() },
           });
         }
@@ -152,7 +154,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
 
     async download(track) {
       if (!isNative) {
-        toast.info("Downloads só funcionam no aplicativo");
+        notify.info({ pose: "view-settings", title: "Downloads só funcionam no aplicativo" });
         return;
       }
       if (track.id in get().progress || get().downloadsById[track.id]) return;
@@ -163,13 +165,14 @@ export const useLibrary = create<LibraryState>((set, get) => {
           ? s.pending.map((p) => (p.track.id === track.id ? { track } : p))
           : [...s.pending, { track }],
       }));
+      notifyDownloading();
       try {
         const saved = await backend.downloadTrack(track);
         set((s) => ({
           ...withDownloads([saved, ...s.downloads.filter((d) => d.id !== saved.id)]),
           pending: withoutPending(s.pending, track.id),
         }));
-        toast.success("Disponível offline", { description: track.title });
+        notifyDelivered(saved);
       } catch (error) {
         // Cancelled by the user, who does not need to be told.
         if (!get().pending.some((p) => p.track.id === track.id)) return;
@@ -178,7 +181,12 @@ export const useLibrary = create<LibraryState>((set, get) => {
             p.track.id === track.id ? { track, error: String(error) } : p,
           ),
         }));
-        toast.error(`Download de “${track.title}” não concluído`, { description: String(error) });
+        notify.bad({
+          pose: "download-failed",
+          title: "Download não concluído",
+          description: `${track.title}: ${String(error)}`,
+          action: { label: "Tentar", onClick: () => void get().download(track) },
+        });
       } finally {
         clearProgress(track.id);
       }
@@ -195,7 +203,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
         await backend.removeDownload(track.id);
         set((s) => withDownloads(s.downloads.filter((d) => d.id !== track.id)));
       } catch (error) {
-        toast.error("Não foi possível apagar o download", { description: String(error) });
+        notify.bad({ pose: "failed", title: "Não foi possível apagar o download", description: String(error) });
       }
     },
   };

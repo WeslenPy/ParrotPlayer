@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useCompact } from "@/hooks/use-compact";
 import { countTracks, normalize } from "@/lib/format";
 import { notMusic } from "@/lib/not-music";
+import { notify } from "@/lib/notify";
 import { isAndroid } from "@/lib/platform";
 import type { Track } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
@@ -41,7 +42,7 @@ function SelectionBar({ selection, visible }: { selection: LibrarySelection; vis
     const chosen = found.filter((t) => ids.has(t.id));
     if (show === "hidden") {
       unhide([...ids]);
-      toast(`${countTracks(chosen.length)} de volta à biblioteca`);
+      notify.good({ pose: "new-music", title: `${countTracks(chosen.length)} de volta à biblioteca` });
     } else hideFromLibrary(chosen);
     select(null);
   }
