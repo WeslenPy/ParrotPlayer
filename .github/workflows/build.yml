@@ -173,7 +173,7 @@ jobs:
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
 
-  # One APK per architecture. Signing uses these repository secrets:
+  # One APK per architecture and a universal one. Signing uses these repository secrets:
   #   ANDROID_KEYSTORE_BASE64    the .jks file in base64
   #   ANDROID_KEYSTORE_PASSWORD  password of the keystore and of the key
   #   ANDROID_KEY_ALIAS          key alias
@@ -253,17 +253,31 @@ jobs:
       - name: Install UI dependencies
         run: pnpm install --frozen-lockfile
 
+      # Same as beforeBuildCommand. Built once here: rebuilding the UI for the second set of
+      # APKs would also recompile the Rust code that embeds it.
+      - name: Fetch yt-dlp and build UI
+        env:
+          # tells the script which yt-dlp to get; the Android one runs on any architecture
+          TAURI_ENV_TARGET_TRIPLE: aarch64-linux-android
+        run: |
+          node scripts/fetch-ytdlp.mjs --latest
+          pnpm build
+
       # versionName and versionCode come from this version
       - name: Set version
-        run: echo '{"version":"${{ needs.version.outputs.version }}"}' > "$RUNNER_TEMP/version.json"
+        run: >
+          echo '{"version":"${{ needs.version.outputs.version }}","build":{"beforeBuildCommand":null}}'
+          > "$RUNNER_TEMP/version.json"
 
       - name: Build APKs
         run: |
           chmod +x src-tauri/gen/android/gradlew
-          pnpm tauri android build \
-            --apk --split-per-abi \
-            --target aarch64 armv7 x86_64 \
-            --config "$RUNNER_TEMP/version.json"
+          build=(pnpm tauri android build --apk
+            --target aarch64 armv7 x86_64
+            --config "$RUNNER_TEMP/version.json")
+          "${build[@]}" --split-per-abi
+          # universal: every architecture above in one APK
+          "${build[@]}"
 
       # app-arm64-release.apk becomes ParrotPlayer_1.2.3_android-arm64.apk
       - name: Rename APKs

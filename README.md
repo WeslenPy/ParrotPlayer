@@ -41,7 +41,7 @@ A interface tem três formatos: abas embaixo em celulares, trilho lateral no cel
 
 ## Publicar
 
-Cada push na `main` gera os instaladores de Windows e Linux e um APK por arquitetura, e cria a tag e a release no GitHub (`.github/workflows/build.yml`). Pull requests só compilam. Para assinar os APKs, cadastre estes segredos no repositório; sem eles a release falha:
+Cada push na `main` gera os instaladores de Windows e Linux e um APK por arquitetura e um universal (maior, serve em qualquer uma delas), e cria a tag e a release no GitHub (`.github/workflows/build.yml`). Pull requests só compilam. Para assinar os APKs, cadastre estes segredos no repositório; sem eles a release falha:
 
 | Segredo | Conteúdo |
 | --- | --- |
